@@ -15,6 +15,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
 </p>
 
+https://github.com/user-attachments/assets/b39a994c-3ce4-4d63-8702-500b38498488
+
 <p align="center">
   <img src="images/interface.png" alt="Earthquake Signal interface" width="840">
   <img src="images/interface2.png" alt="Earthquake Signal interface" width="840">
