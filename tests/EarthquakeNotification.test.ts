@@ -1,5 +1,3 @@
-/** Verifies Windows toast XML and strict notification protocol activation payloads. */
-
 import { describe, expect, it } from 'vitest'
 import {
   createEarthquakeNotificationUrl,

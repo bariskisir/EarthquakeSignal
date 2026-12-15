@@ -1,7 +1,3 @@
-/**
- * Chinese interface strings.
- */
-
 const zh = {
   earthquake: {
     title: '地震',
@@ -59,7 +55,10 @@ const zh = {
     realtimeNotificationPresentationDescription:
       '强烈的实时警报使用此类型；轻微警报仍以普通方式显示。',
     seismicNotificationPresentationDescription: '选择如何显示匹配的地震台网报告。',
-    presentations: { fullscreen: '全屏', normal: '普通' },
+    presentations: {
+      fullscreen: '全屏',
+      normal: '普通',
+    },
     seismicGroup: '地震台网通知',
     seismicNotifications: '地震台网通知',
     seismicNotificationsDescription: '显示常规地震台网报告的通知。',
@@ -100,6 +99,7 @@ const zh = {
     estimatedWaveArrival: '预计地震波到达时间',
     secondsRemaining: '还剩 {{count}} 秒',
     waveArrived: '地震波已到达',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -118,6 +118,7 @@ const zh = {
   sidebar: {
     hideSidebar: '隐藏地震',
     showSidebar: '显示地震',
+    resize: '调整地震列表大小',
   },
   sessions: {
     all: '全部',
@@ -125,6 +126,9 @@ const zh = {
     renameSession: '重命名地震',
     deleteAll: '删除所有地震',
     emptyTitle: '暂无地震',
+    previousPage: '上一页',
+    nextPage: '下一页',
+    pageStatus: '第 {{page}} / {{pages}} 页',
   },
   windowControls: {
     minimize: '最小化',
@@ -133,14 +137,42 @@ const zh = {
     close: '关闭',
   },
   settings: {
+    accentColor: '强调色',
+    accentColorDescription: '选择用于按钮和控件的高亮颜色。',
+    accentColors: {
+      default: '默认',
+      orange: '橙色',
+      bark: '树皮棕',
+      sage: '鼠尾草绿',
+      olive: '橄榄绿',
+      viridian: '铬绿',
+      prussianGreen: '普鲁士绿',
+      blue: '蓝色',
+      purple: '紫色',
+      magenta: '洋红',
+      red: '红色',
+    },
+    windowSection: '窗口与隐私',
+    contentProtection: '内容保护',
+    contentProtectionDescription: '在屏幕共享、截图和录制中隐藏窗口。',
+    traySection: '系统托盘',
+    showTaskbar: '在任务栏显示',
+    showTaskbarDescription: '在任务栏中显示 Earthquake Signal。',
     title: '设置',
     general: '常规',
-    display: '显示',
     tray: '托盘',
     updates: '更新',
     telemetry: '遥测',
     logging: '日志',
     about: '关于',
+    appearance: '外观',
+    map: '地图',
+    alerts: '警报',
+    window: '窗口',
+    appearanceDescription: '自定义应用主题、强调色、导航和缩放。',
+    mapDescription: '选择地图提供商、样式和 API 密钥。',
+    alertsDescription: '配置实时和地震台网警报。',
+    windowDescription: '控制窗口行为和屏幕保护。',
     interfaceLanguage: '界面语言',
     interfaceLanguageDescription: '选择应用程序使用的语言。',
     timeFormat: '时间格式',

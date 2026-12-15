@@ -1,7 +1,3 @@
-/**
- * Portuguese interface strings.
- */
-
 const pt = {
   earthquake: {
     title: 'Sismo',
@@ -66,7 +62,10 @@ const pt = {
       'Os alertas fortes em tempo real usam este tipo; os fracos permanecem normais.',
     seismicNotificationPresentationDescription:
       'Escolha como são apresentados os relatórios correspondentes das redes sísmicas.',
-    presentations: { fullscreen: 'Ecrã inteiro', normal: 'Normal' },
+    presentations: {
+      fullscreen: 'Ecrã inteiro',
+      normal: 'Normal',
+    },
     seismicGroup: 'Notificação da rede sísmica',
     seismicNotifications: 'Notificações da rede sísmica',
     seismicNotificationsDescription:
@@ -108,6 +107,7 @@ const pt = {
     estimatedWaveArrival: 'Chegada estimada da onda',
     secondsRemaining: 'Faltam {{count}} s',
     waveArrived: 'A onda chegou',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -126,6 +126,7 @@ const pt = {
   sidebar: {
     hideSidebar: 'Ocultar sismos',
     showSidebar: 'Mostrar sismos',
+    resize: 'Redimensionar a lista de terremotos',
   },
   sessions: {
     all: 'Todos',
@@ -133,6 +134,9 @@ const pt = {
     renameSession: 'Renomear sismo',
     deleteAll: 'Eliminar todos os sismos',
     emptyTitle: 'Ainda não há sismos',
+    previousPage: 'Página anterior',
+    nextPage: 'Página seguinte',
+    pageStatus: 'Página {{page}} de {{pages}}',
   },
   windowControls: {
     minimize: 'Minimizar',
@@ -141,14 +145,44 @@ const pt = {
     close: 'Fechar',
   },
   settings: {
+    accentColor: 'Cor de destaque',
+    accentColorDescription: 'Escolha a cor de realce usada em botões e controlos.',
+    accentColors: {
+      default: 'Predefinida',
+      orange: 'Laranja',
+      bark: 'Casca',
+      sage: 'Sálvia',
+      olive: 'Azeitona',
+      viridian: 'Viridiano',
+      prussianGreen: 'Verde Prússia',
+      blue: 'Azul',
+      purple: 'Roxo',
+      magenta: 'Magenta',
+      red: 'Vermelho',
+    },
+    windowSection: 'Janela e privacidade',
+    contentProtection: 'Proteção de conteúdo',
+    contentProtectionDescription:
+      'Oculta a janela do compartilhamento de tela, capturas e gravações.',
+    traySection: 'Área de notificação',
+    showTaskbar: 'Mostrar na barra de tarefas',
+    showTaskbarDescription: 'Mostrar o Earthquake Signal na barra de tarefas.',
     title: 'Definições',
     general: 'Geral',
-    display: 'Aparência',
     tray: 'Área de notificação',
     updates: 'Atualizações',
     telemetry: 'Telemetria',
     logging: 'Registo',
     about: 'Sobre',
+    appearance: 'Aparência',
+    map: 'Mapa',
+    alerts: 'Alertas',
+    window: 'Janela',
+    appearanceDescription:
+      'Personalize o tema, a cor de destaque, a navegação e o zoom do aplicativo.',
+    mapDescription: 'Escolha o provedor de mapa, o estilo e a chave de API.',
+    alertsDescription: 'Configure as notificações de terremotos em tempo real e sísmicos.',
+    windowDescription: 'Controle o comportamento da janela e a proteção de tela.',
     interfaceLanguage: 'Idioma da interface',
     interfaceLanguageDescription: 'Escolha o idioma utilizado pela aplicação.',
     timeFormat: 'Formato da hora',

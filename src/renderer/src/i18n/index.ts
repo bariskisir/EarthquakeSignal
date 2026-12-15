@@ -1,10 +1,5 @@
-/**
- * Initializes renderer localization and exposes all supported interface resources.
- */
-
-import i18n from 'i18next'
-import { initReactI18next } from 'react-i18next'
-import { APP_LOCALES, type AppLocale } from '@shared/types'
+import { APP_LOCALES } from '@shared/constants'
+import type { AppLocale } from '@shared/types'
 import de from './locales/de'
 import en from './locales/en'
 import es from './locales/es'
@@ -16,37 +11,56 @@ import ru from './locales/ru'
 import tr from './locales/tr'
 import zh from './locales/zh'
 
-type WidenLocale<T> = T extends string ? string : { [Key in keyof T]: WidenLocale<T[Key]> }
-type LocaleResource = WidenLocale<typeof en>
+type JoinPath<Prefix extends string, Key extends string> = Prefix extends ''
+  ? Key
+  : `${Prefix}.${Key}`
 
-const resources = {
-  en: { translation: en },
-  tr: { translation: tr },
-  de: { translation: de },
-  fr: { translation: fr },
-  pt: { translation: pt },
-  zh: { translation: zh },
-  es: { translation: es },
-  ru: { translation: ru },
-  ja: { translation: ja },
-  ko: { translation: ko },
-} satisfies Record<AppLocale, { translation: LocaleResource }>
+type LeafPaths<T, Prefix extends string = ''> = {
+  [Key in keyof T & string]: T[Key] extends string
+    ? JoinPath<Prefix, Key>
+    : LeafPaths<T[Key], JoinPath<Prefix, Key>>
+}[keyof T & string]
 
-/** Resolves the operating-system locale until persisted settings finish loading. */
-export const getInitialLanguage = (): AppLocale => {
-  const candidate = navigator.language.split('-')[0]
-  return APP_LOCALES.find((locale) => locale === candidate) ?? 'en'
+export type TranslationKey = LeafPaths<typeof en>
+export type TranslationParams = Record<string, string | number | undefined>
+
+const LOCALE_RESOURCES: Record<AppLocale, unknown> = {
+  en,
+  tr,
+  de,
+  fr,
+  pt,
+  zh,
+  es,
+  ru,
+  ja,
+  ko,
 }
 
-/** Initializes i18next once with English as a complete fallback locale. */
-export const initializeI18n = async (): Promise<void> => {
-  if (i18n.isInitialized) return
-  await i18n.use(initReactI18next).init({
-    lng: getInitialLanguage(),
-    fallbackLng: 'en',
-    interpolation: { escapeValue: false },
-    resources,
+const lookupKey = (dictionary: unknown, key: string): string | null => {
+  let current: unknown = dictionary
+  for (const segment of key.split('.')) {
+    if (typeof current !== 'object' || current === null || !(segment in current)) return null
+    current = (current as Record<string, unknown>)[segment]
+  }
+  return typeof current === 'string' ? current : null
+}
+
+export const translate = (
+  locale: AppLocale,
+  key: TranslationKey,
+  params?: TranslationParams,
+): string => {
+  const template = lookupKey(LOCALE_RESOURCES[locale], key) ?? lookupKey(en, key) ?? key
+  if (!params) return template
+  return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
+    const value = params[name]
+    return value === undefined ? '' : String(value)
   })
 }
 
-export default i18n
+export const resolveInitialLocale = (navigatorLanguage?: string): AppLocale => {
+  const source = navigatorLanguage ?? (typeof navigator !== 'undefined' ? navigator.language : 'en')
+  const candidate = source.split('-')[0]
+  return APP_LOCALES.find((locale) => locale === candidate) ?? 'en'
+}

@@ -1,18 +1,31 @@
-/**
- * Verifies generic settings validation, migration, and partial updates.
- */
-
 import { describe, expect, it } from 'vitest'
 import {
   parsePersistedSettings,
   settingsPatchSchema,
   settingsSchema,
-} from '../src/main/settingsSchema'
-import { DEFAULT_SETTINGS } from '../src/shared/types'
+} from '../src/main/settings/SettingsSchema'
+import { DEFAULT_SETTINGS } from '../src/shared/defaults'
 
 describe('parsePersistedSettings', () => {
   it('returns defaults for missing data', () => {
     expect(parsePersistedSettings(null)).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('keeps content protection off and the taskbar visible by default', () => {
+    expect(parsePersistedSettings(null)).toMatchObject({
+      contentProtection: false,
+      showTaskbar: true,
+    })
+  })
+
+  it('preserves explicit content protection and taskbar preferences', () => {
+    expect(
+      parsePersistedSettings({
+        ...DEFAULT_SETTINGS,
+        contentProtection: true,
+        showTaskbar: false,
+      }),
+    ).toMatchObject({ contentProtection: true, showTaskbar: false })
   })
 
   it('preserves valid generic preferences', () => {
@@ -44,7 +57,7 @@ describe('parsePersistedSettings', () => {
   it('migrates revision 1 settings with Ankara earthquake defaults', () => {
     const result = parsePersistedSettings({ settingsRevision: 1, theme: 'dark' })
     expect(result).toMatchObject({
-      settingsRevision: 3,
+      settingsRevision: 4,
       theme: 'dark',
       earthquakeLatitude: 40,
       earthquakeLongitude: 32,
@@ -62,7 +75,7 @@ describe('parsePersistedSettings', () => {
       seismicMaximumDistanceKm: 500,
     })
     expect(result).toMatchObject({
-      settingsRevision: 3,
+      settingsRevision: 4,
       seismicMinimumMagnitude: 4,
       seismicMaximumDistanceKm: 1_000,
     })

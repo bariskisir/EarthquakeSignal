@@ -1,5 +1,3 @@
-/** Builds and validates native earthquake notification activation payloads. */
-
 import type { EarthquakeNotificationOpenEvent } from './types'
 
 export const EARTHQUAKE_NOTIFICATION_PROTOCOL = 'earthquake-signal'
@@ -7,11 +5,9 @@ export const EARTHQUAKE_NOTIFICATION_PROTOCOL = 'earthquake-signal'
 const sessionIdPattern =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-/** Creates the protocol URL embedded in a Windows earthquake toast. */
 export const createEarthquakeNotificationUrl = (sessionId: string): string =>
   `${EARTHQUAKE_NOTIFICATION_PROTOCOL}://notification?sessionId=${encodeURIComponent(sessionId)}`
 
-/** Parses a strict notification protocol URL without accepting arbitrary launch arguments. */
 export const parseEarthquakeNotificationUrl = (
   value: string,
 ): EarthquakeNotificationOpenEvent | null => {
@@ -32,7 +28,6 @@ export const parseEarthquakeNotificationUrl = (
   }
 }
 
-/** Produces ToastGeneric XML whose body click launches the registered protocol handler. */
 export const createWindowsEarthquakeToastXml = (
   body: string,
   activationUrl: string,

@@ -1,7 +1,3 @@
-/**
- * Verifies session metadata formatting helpers.
- */
-
 import { describe, expect, it } from 'vitest'
 import { formatDate, toSessionSummary } from '../src/renderer/src/utils/formatters'
 

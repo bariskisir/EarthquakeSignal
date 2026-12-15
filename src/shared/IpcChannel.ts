@@ -1,6 +1,19 @@
-/**
- * Enumerates every IPC channel exposed by the desktop application.
- */
+import type {
+  AppSettings,
+  AppSettingsPatch,
+  BootstrapPayload,
+  DeleteSessionResult,
+  EarthquakeEventKind,
+  EarthquakeFilter,
+  EarthquakeNotificationOpenEvent,
+  EarthquakeReceivedEvent,
+  EarthquakeServiceStatus,
+  RendererLogEntry,
+  ResolvedTheme,
+  SessionDocument,
+  SidebarState,
+  UpdateStateEvent,
+} from './types'
 
 export enum IpcChannel {
   AppBootstrap = 'app:bootstrap',
@@ -31,4 +44,37 @@ export enum IpcChannel {
   EarthquakeNotificationOpened = 'event:earthquake-notification-opened',
   WindowMaximizedChanged = 'event:window-maximized-changed',
   SettingsOpenRequested = 'event:settings-open-requested',
+}
+
+export interface EarthquakeSignalApi {
+  bootstrap(): Promise<BootstrapPayload>
+  saveSettings(patch: AppSettingsPatch): Promise<AppSettings>
+  getSession(id: string): Promise<SessionDocument>
+  renameSession(id: string, title: string): Promise<SessionDocument>
+  deleteSession(id: string): Promise<DeleteSessionResult>
+  deleteAllSessions(filter: EarthquakeFilter): Promise<string[]>
+  setAlwaysOnTop(enabled: boolean): Promise<void>
+  minimizeWindow(): Promise<void>
+  toggleMaximizeWindow(): Promise<boolean>
+  closeWindow(): Promise<void>
+  isWindowMaximized(): Promise<boolean>
+  setSidebarState(state: SidebarState): Promise<void>
+  setTheme(theme: ResolvedTheme): Promise<void>
+  openExternal(url: string): Promise<void>
+  openLogsDirectory(): Promise<void>
+  writeLog(entry: RendererLogEntry): void
+  checkForUpdates(): Promise<void>
+  installUpdate(): Promise<void>
+  refreshEarthquakeConnection(): Promise<EarthquakeServiceStatus>
+  resetEarthquakeRegistration(): Promise<EarthquakeServiceStatus>
+  testEarthquake(kind: EarthquakeEventKind): Promise<SessionDocument>
+  dismissFullscreenEarthquake(): Promise<void>
+  onUpdateState(listener: (event: UpdateStateEvent) => void): () => void
+  onWindowMaximizedChange(listener: (maximized: boolean) => void): () => void
+  onSettingsOpenRequested(listener: () => void): () => void
+  onEarthquakeStatus(listener: (status: EarthquakeServiceStatus) => void): () => void
+  onEarthquakeReceived(listener: (event: EarthquakeReceivedEvent) => void): () => void
+  onEarthquakeNotificationOpened(
+    listener: (event: EarthquakeNotificationOpenEvent) => void,
+  ): () => void
 }

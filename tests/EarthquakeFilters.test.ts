@@ -1,5 +1,3 @@
-/** Verifies the shared sidebar and overview-map magnitude filtering rule. */
-
 import { describe, expect, it } from 'vitest'
 import { filterSessionsByMagnitude } from '../src/shared/earthquakeFilters'
 import type { SessionSummary } from '../src/shared/types'

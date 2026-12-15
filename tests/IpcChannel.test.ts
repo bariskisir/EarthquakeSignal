@@ -1,7 +1,3 @@
-/**
- * Verifies IPC channel naming conventions and that common channels are present.
- */
-
 import { describe, expect, it } from 'vitest'
 import { IpcChannel } from '../src/shared/IpcChannel'
 

@@ -1,8 +1,6 @@
-/** Verifies normalization of the APK's real-time, official, and ignored FCM message types. */
-
 import type { Types } from '@eneris/push-receiver/dist/client'
 import { describe, expect, it } from 'vitest'
-import { parseEarthquakeEnvelope } from '../src/main/services/EarthquakePayloadParser'
+import { parseEarthquakeEnvelope } from '../src/main/earthquake/EarthquakePayloadParser'
 
 const envelope = (data: Record<string, unknown>, persistentId = 'persistent-1') =>
   ({ message: { data }, persistentId }) satisfies Types.MessageEnvelope

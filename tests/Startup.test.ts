@@ -1,13 +1,9 @@
-/**
- * Verifies startup registration without mutating the host operating system.
- */
-
 import { describe, expect, it, vi } from 'vitest'
 import {
   START_HIDDEN_ARGUMENT,
   configureStartOnLogin,
   isHiddenStartupLaunch,
-} from '../src/main/startup'
+} from '../src/main/app/Startup'
 
 describe('startup', () => {
   it('registers packaged Windows login with the hidden argument', () => {

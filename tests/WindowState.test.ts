@@ -1,7 +1,8 @@
-/** Verifies durable window-state validation and connected-display restoration. */
-
 import { describe, expect, it } from 'vitest'
-import { fitWindowBoundsToDisplays, parsePersistedWindowState } from '../src/main/windowState'
+import {
+  fitWindowBoundsToDisplays,
+  parsePersistedWindowState,
+} from '../src/main/window/WindowState'
 
 describe('parsePersistedWindowState', () => {
   it('accepts valid legacy bounds and display modes without sidebar state', () => {
@@ -23,6 +24,31 @@ describe('parsePersistedWindowState', () => {
       sidebar: { open: false },
     }
     expect(parsePersistedWindowState(state)).toEqual(state)
+  })
+
+  it('accepts persisted sidebar width within limits', () => {
+    const state = {
+      revision: 1 as const,
+      bounds: { x: -900, y: 40, width: 800, height: 600 },
+      maximized: false,
+      fullScreen: false,
+      sidebar: { open: true, width: 260 },
+    }
+    expect(parsePersistedWindowState(state)).toEqual(state)
+  })
+
+  it('rejects sidebar width outside the supported range', () => {
+    const state = {
+      revision: 1 as const,
+      bounds: { x: 0, y: 0, width: 800, height: 600 },
+      maximized: false,
+      fullScreen: false,
+    }
+    expect(parsePersistedWindowState({ ...state, sidebar: { open: true, width: 139 } })).toBeNull()
+    expect(parsePersistedWindowState({ ...state, sidebar: { open: true, width: 421 } })).toBeNull()
+    expect(
+      parsePersistedWindowState({ ...state, sidebar: { open: true, width: 200.5 } }),
+    ).toBeNull()
   })
 
   it('rejects malformed or unbounded coordinates', () => {

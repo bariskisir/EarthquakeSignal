@@ -1,10 +1,5 @@
-/**
- * Provides consistent formatting helpers for session metadata.
- */
-
 import type { TimeFormat, SessionDocument, SessionSummary } from '@shared/types'
 
-/** Formats a stored ISO date with the preferred 12- or 24-hour clock, including seconds. */
 export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
   const date = new Date(isoDate)
   const day = date.getDate().toString().padStart(2, '0')
@@ -23,7 +18,6 @@ export const formatDate = (isoDate: string, timeFormat: TimeFormat): string => {
   return `${day}.${month}.${year} ${localHours.toString().padStart(2, '0')}:${minutes}:${seconds}`
 }
 
-/** Converts a complete session into a compact history summary. */
 export const toSessionSummary = (session: SessionDocument): SessionSummary => ({
   id: session.id,
   title: session.title,

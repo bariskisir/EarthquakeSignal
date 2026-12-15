@@ -1,7 +1,3 @@
-/**
- * Russian interface strings.
- */
-
 const ru = {
   earthquake: {
     title: 'Землетрясение',
@@ -66,7 +62,10 @@ const ru = {
       'Сильные оповещения в реальном времени используют этот тип; слабые остаются обычными.',
     seismicNotificationPresentationDescription:
       'Выберите способ отображения подходящих отчётов сейсмических сетей.',
-    presentations: { fullscreen: 'Во весь экран', normal: 'Обычное' },
+    presentations: {
+      fullscreen: 'Во весь экран',
+      normal: 'Обычное',
+    },
     seismicGroup: 'Уведомление сейсмической сети',
     seismicNotifications: 'Уведомления сейсмической сети',
     seismicNotificationsDescription:
@@ -109,6 +108,7 @@ const ru = {
     estimatedWaveArrival: 'Расчётное прибытие волны',
     secondsRemaining: 'Осталось {{count}} с',
     waveArrived: 'Волна прибыла',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -127,6 +127,7 @@ const ru = {
   sidebar: {
     hideSidebar: 'Скрыть землетрясения',
     showSidebar: 'Показать землетрясения',
+    resize: 'Изменить размер списка землетрясений',
   },
   sessions: {
     all: 'Все',
@@ -134,6 +135,9 @@ const ru = {
     renameSession: 'Переименовать землетрясение',
     deleteAll: 'Удалить все землетрясения',
     emptyTitle: 'Землетрясений пока нет',
+    previousPage: 'Предыдущая страница',
+    nextPage: 'Следующая страница',
+    pageStatus: 'Страница {{page}} из {{pages}}',
   },
   windowControls: {
     minimize: 'Свернуть',
@@ -142,14 +146,43 @@ const ru = {
     close: 'Закрыть',
   },
   settings: {
+    accentColor: 'Акцентный цвет',
+    accentColorDescription: 'Выберите цвет выделения для кнопок и элементов управления.',
+    accentColors: {
+      default: 'По умолчанию',
+      orange: 'Оранжевый',
+      bark: 'Кора',
+      sage: 'Шалфей',
+      olive: 'Оливковый',
+      viridian: 'Виридиан',
+      prussianGreen: 'Прусский зелёный',
+      blue: 'Синий',
+      purple: 'Фиолетовый',
+      magenta: 'Пурпурный',
+      red: 'Красный',
+    },
+    windowSection: 'Окно и конфиденциальность',
+    contentProtection: 'Защита содержимого',
+    contentProtectionDescription: 'Скрывать окно при демонстрации экрана, скриншотах и записи.',
+    traySection: 'Системный трей',
+    showTaskbar: 'Показывать на панели задач',
+    showTaskbarDescription: 'Показывать Earthquake Signal на панели задач.',
     title: 'Настройки',
     general: 'Общие',
-    display: 'Отображение',
     tray: 'Область уведомлений',
     updates: 'Обновления',
     telemetry: 'Телеметрия',
     logging: 'Логирование',
     about: 'О приложении',
+    appearance: 'Внешний вид',
+    map: 'Карта',
+    alerts: 'Оповещения',
+    window: 'Окно',
+    appearanceDescription: 'Настройте тему, акцентный цвет, навигацию и масштаб приложения.',
+    mapDescription: 'Выберите поставщика карт, стиль и ключ API.',
+    alertsDescription:
+      'Настройте уведомления о землетрясениях в реальном времени и сейсмических сетей.',
+    windowDescription: 'Управляйте поведением окна и защитой экрана.',
     interfaceLanguage: 'Язык интерфейса',
     interfaceLanguageDescription: 'Изменить язык отображения приложения.',
     timeFormat: 'Формат времени',

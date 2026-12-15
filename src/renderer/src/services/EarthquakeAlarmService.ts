@@ -1,12 +1,9 @@
-/** Plays the exact default realtime alarm bundled by the mobile application. */
-
 import mobileAlarmUrl from '@renderer/assets/audio/earthquake-network-alarm.mp3'
 
 let activeAlarm: HTMLAudioElement | null = null
 let activeAlarmTimeout: number | null = null
 const maximumLoopDurationMs = 3 * 60 * 1_000
 
-/** Stops the active mobile-compatible alarm immediately. */
 export const stopEarthquakeAlarm = (): void => {
   if (activeAlarmTimeout !== null) window.clearTimeout(activeAlarmTimeout)
   activeAlarmTimeout = null
@@ -15,7 +12,6 @@ export const stopEarthquakeAlarm = (): void => {
   activeAlarm = null
 }
 
-/** Starts the static mobile alarm, optionally looping until the fullscreen alert is dismissed. */
 export const playEarthquakeAlarm = async (loop: boolean): Promise<void> => {
   stopEarthquakeAlarm()
   const alarm = new Audio(mobileAlarmUrl)

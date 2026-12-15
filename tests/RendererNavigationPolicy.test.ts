@@ -1,10 +1,6 @@
-/**
- * Verifies the renderer navigation allowlist rejects URL-prefix lookalikes.
- */
-
 import { pathToFileURL } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { isTrustedRendererNavigation } from '../src/main/security/RendererNavigationPolicy'
+import { isTrustedRendererNavigation } from '../src/main/window/NavigationPolicy'
 
 const PACKAGED_PATH = 'C:\\App\\out\\renderer\\index.html'
 const DEV_URL = 'http://localhost:5173/'

@@ -1,7 +1,5 @@
-/** Verifies fixed topic naming and coordinate distance calculations. */
-
 import { describe, expect, it } from 'vitest'
-import { createFirebaseTopicMembershipUrl } from '../src/main/earthquakeNetworkConfig'
+import { createFirebaseTopicMembershipUrl } from '../src/main/earthquake/EarthquakeNetworkConfig'
 import {
   alignOccurredHourToReceived,
   calculateDistanceKm,

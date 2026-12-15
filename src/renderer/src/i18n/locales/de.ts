@@ -1,7 +1,3 @@
-/**
- * German interface strings.
- */
-
 const de = {
   earthquake: {
     title: 'Erdbeben',
@@ -66,7 +62,10 @@ const de = {
       'Starke Echtzeitwarnungen verwenden diesen Typ; schwächere Warnungen bleiben normal.',
     seismicNotificationPresentationDescription:
       'Wählen Sie, wie passende Berichte seismischer Netzwerke angezeigt werden.',
-    presentations: { fullscreen: 'Vollbild', normal: 'Normal' },
+    presentations: {
+      fullscreen: 'Vollbild',
+      normal: 'Normal',
+    },
     seismicGroup: 'Benachrichtigung des seismischen Netzwerks',
     seismicNotifications: 'Benachrichtigungen des seismischen Netzwerks',
     seismicNotificationsDescription:
@@ -109,6 +108,7 @@ const de = {
     estimatedWaveArrival: 'Geschätzte Wellenankunft',
     secondsRemaining: 'Noch {{count}} Sek.',
     waveArrived: 'Welle eingetroffen',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -127,6 +127,7 @@ const de = {
   sidebar: {
     hideSidebar: 'Erdbeben ausblenden',
     showSidebar: 'Erdbeben anzeigen',
+    resize: 'Erdbebenliste in der Größe ändern',
   },
   sessions: {
     all: 'Alle',
@@ -134,6 +135,9 @@ const de = {
     renameSession: 'Erdbeben umbenennen',
     deleteAll: 'Alle Erdbeben löschen',
     emptyTitle: 'Noch keine Erdbeben',
+    previousPage: 'Vorherige Seite',
+    nextPage: 'Nächste Seite',
+    pageStatus: 'Seite {{page}} von {{pages}}',
   },
   windowControls: {
     minimize: 'Minimieren',
@@ -142,14 +146,44 @@ const de = {
     close: 'Schließen',
   },
   settings: {
+    accentColor: 'Akzentfarbe',
+    accentColorDescription:
+      'Wählen Sie die Hervorhebungsfarbe für Schaltflächen und Steuerelemente.',
+    accentColors: {
+      default: 'Standard',
+      orange: 'Orange',
+      bark: 'Rinde',
+      sage: 'Salbei',
+      olive: 'Oliv',
+      viridian: 'Viridian',
+      prussianGreen: 'Preußischgrün',
+      blue: 'Blau',
+      purple: 'Violett',
+      magenta: 'Magenta',
+      red: 'Rot',
+    },
+    windowSection: 'Fenster & Privatsphäre',
+    contentProtection: 'Inhaltsschutz',
+    contentProtectionDescription:
+      'Fenster vor Bildschirmfreigabe, Screenshots und Aufnahmen verbergen.',
+    traySection: 'Infobereich',
+    showTaskbar: 'In Taskleiste anzeigen',
+    showTaskbarDescription: 'Earthquake Signal in der Taskleiste anzeigen.',
     title: 'Einstellungen',
     general: 'Allgemein',
-    display: 'Anzeige',
     tray: 'Infobereich',
     updates: 'Updates',
     telemetry: 'Telemetrie',
     logging: 'Protokollierung',
     about: 'Über',
+    appearance: 'Darstellung',
+    map: 'Karte',
+    alerts: 'Warnungen',
+    window: 'Fenster',
+    appearanceDescription: 'Passen Sie Design, Akzentfarbe, Navigation und Zoom der App an.',
+    mapDescription: 'Wählen Sie Kartenanbieter, Stil und API-Schlüssel.',
+    alertsDescription: 'Konfigurieren Sie Echtzeit- und seismische Erdbebenbenachrichtigungen.',
+    windowDescription: 'Steuern Sie Fensterverhalten und Bildschirmschutz.',
     interfaceLanguage: 'Oberflächensprache',
     interfaceLanguageDescription: 'Wählen Sie die Sprache der Anwendung.',
     timeFormat: 'Zeitformat',

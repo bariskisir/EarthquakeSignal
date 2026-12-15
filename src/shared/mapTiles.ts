@@ -1,8 +1,5 @@
-/**
- * Resolves Leaflet tile layer configuration for the selectable map providers.
- */
-
-import { MAP_TILE_PROVIDERS_REQUIRING_API_KEY, type MapTileProvider } from './types'
+import { MAP_TILE_PROVIDERS_REQUIRING_API_KEY } from './constants'
+import type { MapTileProvider } from './types'
 
 export interface MapTileConfig {
   url: string
@@ -11,23 +8,14 @@ export interface MapTileConfig {
   isVector?: boolean | undefined
 }
 
-/**
- * Resolves whether the map should use its dark variant.
- */
 export const resolveMapIsDark = (
   mapTheme: 'system' | 'light' | 'dark',
   resolvedTheme: 'light' | 'dark',
 ): boolean => (mapTheme === 'system' ? resolvedTheme === 'dark' : mapTheme === 'dark')
 
-/**
- * Returns true when the provider is configured to require an API key.
- */
 export const doesProviderRequireApiKey = (provider: MapTileProvider): boolean =>
   (MAP_TILE_PROVIDERS_REQUIRING_API_KEY as readonly string[]).includes(provider)
 
-/**
- * Returns the tile URL and attribution for a provider and resolved theme.
- */
 export const getMapTileConfig = (
   provider: MapTileProvider,
   isDark: boolean,
@@ -100,8 +88,6 @@ export const getMapTileConfig = (
     const style = isDark ? 'dark_all' : 'light_all'
     const baseUrl = `https://{s}.basemaps.cartocdn.com/${style}/{z}/{x}/{y}{r}.png`
     const apiKey = mapApiKey?.trim()
-    // CARTO docs show `?key=` for new rastertiles endpoint and `?api_key=` for legacy;
-    // send both to stay compatible with either.
     return {
       url: apiKey
         ? `${baseUrl}?key=${encodeURIComponent(apiKey)}&api_key=${encodeURIComponent(apiKey)}`

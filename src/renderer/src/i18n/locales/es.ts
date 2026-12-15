@@ -1,7 +1,3 @@
-/**
- * Spanish interface strings.
- */
-
 const es = {
   earthquake: {
     title: 'Terremoto',
@@ -67,7 +63,10 @@ const es = {
       'Las alertas intensas en tiempo real usan este tipo; las leves se mantienen normales.',
     seismicNotificationPresentationDescription:
       'Elige cómo se muestran los informes coincidentes de las redes sísmicas.',
-    presentations: { fullscreen: 'Pantalla completa', normal: 'Normal' },
+    presentations: {
+      fullscreen: 'Pantalla completa',
+      normal: 'Normal',
+    },
     seismicGroup: 'Notificación de la red sísmica',
     seismicNotifications: 'Notificaciones de la red sísmica',
     seismicNotificationsDescription:
@@ -110,6 +109,7 @@ const es = {
     estimatedWaveArrival: 'Llegada estimada de la onda',
     secondsRemaining: 'Quedan {{count}} s',
     waveArrived: 'La onda ha llegado',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -128,6 +128,7 @@ const es = {
   sidebar: {
     hideSidebar: 'Ocultar terremotos',
     showSidebar: 'Mostrar terremotos',
+    resize: 'Cambiar el tamaño de la lista de terremotos',
   },
   sessions: {
     all: 'Todos',
@@ -135,6 +136,9 @@ const es = {
     renameSession: 'Cambiar nombre del terremoto',
     deleteAll: 'Eliminar todos los terremotos',
     emptyTitle: 'Aún no hay terremotos',
+    previousPage: 'Página anterior',
+    nextPage: 'Página siguiente',
+    pageStatus: 'Página {{page}} de {{pages}}',
   },
   windowControls: {
     minimize: 'Minimizar',
@@ -143,14 +147,44 @@ const es = {
     close: 'Cerrar',
   },
   settings: {
+    accentColor: 'Color de acento',
+    accentColorDescription: 'Elige el color de énfasis utilizado en botones y controles.',
+    accentColors: {
+      default: 'Predeterminado',
+      orange: 'Naranja',
+      bark: 'Corteza',
+      sage: 'Salvia',
+      olive: 'Oliva',
+      viridian: 'Viridián',
+      prussianGreen: 'Verde Prusia',
+      blue: 'Azul',
+      purple: 'Púrpura',
+      magenta: 'Magenta',
+      red: 'Rojo',
+    },
+    windowSection: 'Ventana y privacidad',
+    contentProtection: 'Protección de contenido',
+    contentProtectionDescription:
+      'Oculta la ventana del uso compartido de pantalla, capturas y grabaciones.',
+    traySection: 'Bandeja del sistema',
+    showTaskbar: 'Mostrar en la barra de tareas',
+    showTaskbarDescription: 'Mostrar Earthquake Signal en la barra de tareas.',
     title: 'Ajustes',
     general: 'General',
-    display: 'Apariencia',
     tray: 'Área de notificación',
     updates: 'Actualizaciones',
     telemetry: 'Telemetría',
     logging: 'Registro',
     about: 'Acerca de',
+    appearance: 'Apariencia',
+    map: 'Mapa',
+    alerts: 'Alertas',
+    window: 'Ventana',
+    appearanceDescription:
+      'Personaliza el tema, el color de acento, la navegación y el zoom de la aplicación.',
+    mapDescription: 'Elige el proveedor de mapas, el estilo y la clave de API.',
+    alertsDescription: 'Configura las notificaciones de terremotos en tiempo real y sísmicas.',
+    windowDescription: 'Controla el comportamiento de la ventana y la protección de pantalla.',
     interfaceLanguage: 'Idioma de la interfaz',
     interfaceLanguageDescription: 'Elige el idioma de la aplicación.',
     timeFormat: 'Formato de hora',

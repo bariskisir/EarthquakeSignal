@@ -1,7 +1,3 @@
-/**
- * Japanese interface strings.
- */
-
 const ja = {
   earthquake: {
     title: '地震',
@@ -62,7 +58,10 @@ const ja = {
       '強いリアルタイム警報にはこの種類を使用し、弱い警報は通常表示のままにします。',
     seismicNotificationPresentationDescription:
       '条件に一致する地震観測網のレポートをどのように表示するか選択します。',
-    presentations: { fullscreen: '全画面', normal: '通常' },
+    presentations: {
+      fullscreen: '全画面',
+      normal: '通常',
+    },
     seismicGroup: '地震観測網の通知',
     seismicNotifications: '地震観測網の通知',
     seismicNotificationsDescription: '地震観測網による通常の地震レポートを通知します。',
@@ -103,6 +102,7 @@ const ja = {
     estimatedWaveArrival: '地震波の推定到達時刻',
     secondsRemaining: 'あと {{count}} 秒',
     waveArrived: '地震波が到達しました',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -121,6 +121,7 @@ const ja = {
   sidebar: {
     hideSidebar: '地震を非表示',
     showSidebar: '地震を表示',
+    resize: '地震リストのサイズを変更',
   },
   sessions: {
     all: 'すべて',
@@ -128,6 +129,9 @@ const ja = {
     renameSession: '地震名を変更',
     deleteAll: 'すべての地震を削除',
     emptyTitle: '地震はまだありません',
+    previousPage: '前のページ',
+    nextPage: '次のページ',
+    pageStatus: '{{page}} / {{pages}} ページ',
   },
   windowControls: {
     minimize: '最小化',
@@ -136,14 +140,43 @@ const ja = {
     close: '閉じる',
   },
   settings: {
+    accentColor: 'アクセントカラー',
+    accentColorDescription: 'ボタンやコントロール全体で使用する強調色を選択します。',
+    accentColors: {
+      default: 'デフォルト',
+      orange: 'オレンジ',
+      bark: 'バーク',
+      sage: 'セージ',
+      olive: 'オリーブ',
+      viridian: 'ビリジアン',
+      prussianGreen: 'プルシアングリーン',
+      blue: 'ブルー',
+      purple: 'パープル',
+      magenta: 'マゼンタ',
+      red: 'レッド',
+    },
+    windowSection: 'ウィンドウとプライバシー',
+    contentProtection: 'コンテンツ保護',
+    contentProtectionDescription: '画面共有・スクリーンショット・録画からウィンドウを隠します。',
+    traySection: 'システムトレイ',
+    showTaskbar: 'タスクバーに表示',
+    showTaskbarDescription: 'Earthquake Signal をタスクバーに表示します。',
     title: '設定',
     general: '一般',
-    display: '表示',
     tray: 'トレイ',
     updates: 'アップデート',
     telemetry: 'テレメトリ',
     logging: 'ログ',
     about: 'について',
+    appearance: '外観',
+    map: 'マップ',
+    alerts: 'アラート',
+    window: 'ウィンドウ',
+    appearanceDescription:
+      'アプリのテーマ、アクセントカラー、ナビゲーション、ズームをカスタマイズします。',
+    mapDescription: '地図プロバイダー、スタイル、API キーを選択します。',
+    alertsDescription: 'リアルタイムおよび地震ネットワークの通知を設定します。',
+    windowDescription: 'ウィンドウの動作と画面保護を管理します。',
     interfaceLanguage: 'インターフェース言語',
     interfaceLanguageDescription: 'アプリケーションの表示言語を変更します。',
     timeFormat: '時刻形式',

@@ -1,0 +1,252 @@
+.container {
+  position: relative;
+  width: 190px;
+  height: 100%;
+  min-height: 0;
+  flex: 0 0 190px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-right: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-background-soft) 58%, var(--color-background));
+  transition:
+    width 180ms ease,
+    flex-basis 180ms ease,
+    border-color 180ms ease;
+}
+
+.resizing {
+  transition: none;
+}
+
+.resizeHandle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  z-index: 5;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 2px;
+    background: transparent;
+    transition: background-color 120ms ease;
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &:focus-visible::after,
+  &:hover::after {
+    background: var(--color-primary-soft);
+  }
+}
+
+.resizeHandleActive::after {
+  background: var(--color-primary);
+}
+
+.collapsed {
+  width: 0;
+  flex-basis: 0;
+  border-right-color: transparent;
+}
+
+.header {
+  height: 48px;
+  flex: 0 0 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-1);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.headerActions {
+  display: flex;
+  gap: 4px;
+}
+
+.filterGroup {
+  display: flex;
+  gap: 2px;
+}
+
+.filterButton {
+  height: 24px;
+  min-width: 26px;
+  padding: 0 5px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-3);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    background-color 110ms ease,
+    color 110ms ease,
+    border-color 110ms ease;
+
+  &:hover {
+    background: var(--color-background-mute);
+    color: var(--color-text-1);
+  }
+}
+
+.filterActive {
+  border-color: var(--color-border);
+  background: var(--color-background-soft);
+  color: var(--color-text-1);
+}
+
+.scrollArea {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 7px;
+}
+
+.pagination {
+  height: 38px;
+  flex: 0 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pageStatus {
+  color: var(--color-text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.deleteButton {
+  flex: 0 0 28px;
+  margin-right: 3px;
+  visibility: hidden;
+}
+
+.item {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+
+  &:hover,
+  &.active {
+    border-color: var(--color-border);
+    background: var(--color-background-soft);
+  }
+
+  &:hover .deleteButton,
+  &.active .deleteButton {
+    visibility: visible;
+  }
+}
+
+.openButton {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 8px 8px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fileIcon {
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--color-primary);
+  background: var(--color-primary-mute);
+}
+
+.itemBody {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.itemTitle,
+.itemMeta {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.itemTitle {
+  color: var(--color-text-1);
+  font-size: 11px;
+  font-weight: 580;
+}
+
+.itemMeta {
+  color: var(--color-text-3);
+  font-size: 9px;
+}
+
+.itemBody > span:last-child:not(.itemTitle, .itemMeta) {
+  margin-top: 4px;
+  padding: 1px 5px;
+  font-size: 8px;
+  line-height: 15px;
+  text-transform: capitalize;
+}
+
+.emptyWrap {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  color: var(--color-text-3);
+  font-size: 11px;
+  text-align: center;
+}
+
+@media (max-width: 980px) {
+  .container {
+    width: 160px;
+    flex-basis: 160px;
+  }
+
+  .container.collapsed {
+    width: 0;
+    flex-basis: 0;
+  }
+}

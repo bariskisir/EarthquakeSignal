@@ -1,7 +1,3 @@
-/**
- * Korean interface strings.
- */
-
 const ko = {
   earthquake: {
     title: '지진',
@@ -61,7 +57,10 @@ const ko = {
       '강한 실시간 경보에는 이 유형을 사용하고 약한 경보는 일반 알림으로 표시합니다.',
     seismicNotificationPresentationDescription:
       '조건에 맞는 지진 관측망 보고서를 표시할 방법을 선택하세요.',
-    presentations: { fullscreen: '전체 화면', normal: '일반' },
+    presentations: {
+      fullscreen: '전체 화면',
+      normal: '일반',
+    },
     seismicGroup: '지진 관측망 알림',
     seismicNotifications: '지진 관측망 알림',
     seismicNotificationsDescription: '지진 관측망의 일반 지진 보고서를 알림으로 표시합니다.',
@@ -102,6 +101,7 @@ const ko = {
     estimatedWaveArrival: '예상 지진파 도착 시각',
     secondsRemaining: '{{count}}초 남음',
     waveArrived: '지진파 도착',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -120,6 +120,7 @@ const ko = {
   sidebar: {
     hideSidebar: '지진 숨기기',
     showSidebar: '지진 표시',
+    resize: '지진 목록 크기 조정',
   },
   sessions: {
     all: '전체',
@@ -127,6 +128,9 @@ const ko = {
     renameSession: '지진 이름 변경',
     deleteAll: '모든 지진 삭제',
     emptyTitle: '아직 지진이 없습니다',
+    previousPage: '이전 페이지',
+    nextPage: '다음 페이지',
+    pageStatus: '{{page}} / {{pages}} 페이지',
   },
   windowControls: {
     minimize: '최소화',
@@ -135,14 +139,42 @@ const ko = {
     close: '닫기',
   },
   settings: {
+    accentColor: '강조 색상',
+    accentColorDescription: '버튼 및 컨트롤 전반에 사용되는 강조 색상을 선택합니다.',
+    accentColors: {
+      default: '기본값',
+      orange: '주황',
+      bark: '나무껍질',
+      sage: '세이지',
+      olive: '올리브',
+      viridian: '비리디안',
+      prussianGreen: '프러시안 그린',
+      blue: '파랑',
+      purple: '보라',
+      magenta: '마젠타',
+      red: '빨강',
+    },
+    windowSection: '창 및 개인정보',
+    contentProtection: '콘텐츠 보호',
+    contentProtectionDescription: '화면 공유, 스크린샷 및 녹화에서 창을 숨깁니다.',
+    traySection: '시스템 트레이',
+    showTaskbar: '작업 표시줄에 표시',
+    showTaskbarDescription: 'Earthquake Signal를 작업 표시줄에 표시합니다.',
     title: '설정',
     general: '일반',
-    display: '디스플레이',
     tray: '트레이',
     updates: '업데이트',
     telemetry: '원격 분석',
     logging: '로깅',
     about: '정보',
+    appearance: '모양',
+    map: '지도',
+    alerts: '경고',
+    window: '창',
+    appearanceDescription: '앱 테마, 강조 색상, 탐색 및 확대/축소를 사용자 지정합니다.',
+    mapDescription: '지도 제공자, 스타일 및 API 키를 선택합니다.',
+    alertsDescription: '실시간 및 지진 네트워크 알림을 구성합니다.',
+    windowDescription: '창 동작 및 화면 보호를 제어합니다.',
     interfaceLanguage: '인터페이스 언어',
     interfaceLanguageDescription: '애플리케이션 표시 언어를 변경합니다.',
     timeFormat: '시간 형식',

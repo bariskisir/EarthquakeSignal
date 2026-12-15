@@ -1,7 +1,3 @@
-/**
- * English interface strings.
- */
-
 const en = {
   earthquake: {
     title: 'Earthquake',
@@ -64,7 +60,10 @@ const en = {
       'Strong realtime alerts use this type; mild alerts remain normal.',
     seismicNotificationPresentationDescription:
       'Choose how matching seismic network reports are displayed.',
-    presentations: { fullscreen: 'Full screen', normal: 'Normal' },
+    presentations: {
+      fullscreen: 'Full screen',
+      normal: 'Normal',
+    },
     seismicGroup: 'Seismic Network Notification',
     seismicNotifications: 'Seismic network notifications',
     seismicNotificationsDescription: 'Show notifications for regular network earthquake reports.',
@@ -105,6 +104,7 @@ const en = {
     estimatedWaveArrival: 'Estimated wave arrival',
     secondsRemaining: '{{count}} sec remaining',
     waveArrived: 'Wave arrived',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -123,6 +123,7 @@ const en = {
   sidebar: {
     hideSidebar: 'Hide earthquakes',
     showSidebar: 'Show earthquakes',
+    resize: 'Resize earthquake list',
   },
   sessions: {
     all: 'All',
@@ -130,6 +131,9 @@ const en = {
     renameSession: 'Rename earthquake',
     deleteAll: 'Delete all earthquakes',
     emptyTitle: 'No earthquakes yet',
+    previousPage: 'Previous page',
+    nextPage: 'Next page',
+    pageStatus: 'Page {{page}} of {{pages}}',
   },
   windowControls: {
     minimize: 'Minimize',
@@ -138,14 +142,43 @@ const en = {
     close: 'Close',
   },
   settings: {
+    accentColor: 'Accent color',
+    accentColorDescription: 'Choose the highlight color used across buttons and controls.',
+    accentColors: {
+      default: 'Default',
+      orange: 'Orange',
+      bark: 'Bark',
+      sage: 'Sage',
+      olive: 'Olive',
+      viridian: 'Viridian',
+      prussianGreen: 'Prussian Green',
+      blue: 'Blue',
+      purple: 'Purple',
+      magenta: 'Magenta',
+      red: 'Red',
+    },
+    windowSection: 'Window & Privacy',
+    contentProtection: 'Content protection',
+    contentProtectionDescription:
+      'Hide the window from screen sharing, screenshots, and recordings.',
+    traySection: 'System Tray',
+    showTaskbar: 'Show in taskbar',
+    showTaskbarDescription: 'Show Earthquake Signal in the taskbar.',
     title: 'Settings',
     general: 'General',
-    display: 'Display',
     tray: 'Tray',
     updates: 'Updates',
     telemetry: 'Telemetry',
     logging: 'Logging',
     about: 'About',
+    appearance: 'Appearance',
+    map: 'Map',
+    alerts: 'Alerts',
+    window: 'Window',
+    appearanceDescription: 'Customize the app theme, accent color, navigation, and zoom.',
+    mapDescription: 'Choose the map provider, style, and API key.',
+    alertsDescription: 'Configure realtime and seismic earthquake notifications.',
+    windowDescription: 'Control window behavior and screen protection.',
     interfaceLanguage: 'Interface language',
     interfaceLanguageDescription: 'Choose the language used by the application.',
     timeFormat: 'Time format',

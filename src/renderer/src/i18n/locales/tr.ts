@@ -1,7 +1,3 @@
-/**
- * Turkish interface strings.
- */
-
 const tr = {
   earthquake: {
     fcmNotConfiguredDescription: 'Yetkili Firebase istemci yapılandırması bulunmuyor.',
@@ -11,7 +7,10 @@ const tr = {
       'Güçlü gerçek zamanlı uyarılar bu tipi kullanır; hafif uyarılar normal kalır.',
     seismicNotificationPresentationDescription:
       'Eşleşen sismik ağ raporlarının nasıl gösterileceğini seçin.',
-    presentations: { fullscreen: 'Tam ekran', normal: 'Normal' },
+    presentations: {
+      fullscreen: 'Tam ekran',
+      normal: 'Normal',
+    },
     fullscreenAlert: 'Deprem uyarısı',
     yourLocation: 'Sen',
     earthquakeCenter: 'Deprem',
@@ -102,6 +101,7 @@ const tr = {
     receivedHint: 'EQN uyarı mesajının FCM üzerinden bize ulaşma anı.',
     received: 'Alınma',
     source: 'Kaynak',
+    locationSaved: 'Location saved.',
   },
   app: {
     name: 'Earthquake Signal',
@@ -120,6 +120,7 @@ const tr = {
   sidebar: {
     hideSidebar: 'Depremleri gizle',
     showSidebar: 'Depremleri göster',
+    resize: 'Deprem listesini yeniden boyutlandır',
   },
   sessions: {
     all: 'Tümü',
@@ -127,6 +128,9 @@ const tr = {
     renameSession: 'Depremi yeniden adlandır',
     deleteAll: 'Tüm depremleri sil',
     emptyTitle: 'Henüz deprem yok',
+    previousPage: 'Önceki sayfa',
+    nextPage: 'Sonraki sayfa',
+    pageStatus: 'Sayfa {{page}} / {{pages}}',
   },
   windowControls: {
     minimize: 'Simge durumuna küçült',
@@ -135,14 +139,44 @@ const tr = {
     close: 'Kapat',
   },
   settings: {
+    accentColor: 'Vurgu rengi',
+    accentColorDescription: 'Düğmelerde ve kontrollerde kullanılan vurgu rengini seçin.',
+    accentColors: {
+      default: 'Varsayılan',
+      orange: 'Turuncu',
+      bark: 'Ağaç Kabuğu',
+      sage: 'Adaçayı',
+      olive: 'Zeytin',
+      viridian: 'Zümrüt',
+      prussianGreen: 'Prusya Yeşili',
+      blue: 'Mavi',
+      purple: 'Mor',
+      magenta: 'Eflatun',
+      red: 'Kırmızı',
+    },
+    windowSection: 'Pencere ve Gizlilik',
+    contentProtection: 'İçerik koruma',
+    contentProtectionDescription:
+      'Pencereyi ekran paylaşımı, ekran görüntüleri ve kayıtlardan gizle.',
+    traySection: 'Sistem Tepsisi',
+    showTaskbar: 'Görev çubuğunda göster',
+    showTaskbarDescription: "Earthquake Signal'yu görev çubuğunda göster.",
     title: 'Ayarlar',
     general: 'Genel',
-    display: 'Görünüm',
     tray: 'Sistem Tepsisi',
     updates: 'Güncellemeler',
     telemetry: 'Telemetri',
     logging: 'Günlükleme',
     about: 'Hakkında',
+    appearance: 'Görünüm',
+    map: 'Harita',
+    alerts: 'Uyarılar',
+    window: 'Pencere',
+    appearanceDescription:
+      'Uygulama temasını, vurgu rengini, gezinmeyi ve yakınlaştırmayı özelleştirin.',
+    mapDescription: 'Harita sağlayıcısını, stilini ve API anahtarını seçin.',
+    alertsDescription: 'Gerçek zamanlı ve sismik deprem bildirimlerini yapılandırın.',
+    windowDescription: 'Pencere davranışını ve ekran korumasını denetleyin.',
     interfaceLanguage: 'Arayüz dili',
     interfaceLanguageDescription: 'Uygulamada kullanılan dili seçin.',
     timeFormat: 'Saat biçimi',
