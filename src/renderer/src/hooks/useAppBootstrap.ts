@@ -37,16 +37,16 @@ export const useAppBootstrap = (): void => {
       window.app.onSettingsOpenRequested(() => appStore.setPage('settings')),
       window.app.onEarthquakeStatus((status) => appStore.setEarthquakeStatus(status)),
       window.app.onEarthquakeReceived((event) => {
-        appStore.replaceSessionSummary(toSessionSummary(event.session))
-        appStore.replaceCurrentSession(event.session)
-        if (event.presentation === 'fullscreen') {
-          appStore.setFullscreenEarthquake(event.session)
-        }
         if (event.shouldAlarm) {
           void playEarthquakeAlarm(event.presentation === 'fullscreen').catch((error: unknown) => {
             logger.warn('Realtime earthquake alarm could not be played.', error)
           })
         }
+        appStore.applyEarthquakeReceived(
+          event.session,
+          toSessionSummary(event.session),
+          event.presentation === 'fullscreen',
+        )
       }),
       window.app.onEarthquakeNotificationOpened((event) => {
         appStore.setPage('workspace')

@@ -44,8 +44,42 @@ export interface AppState {
   earthquakeFilter: EarthquakeFilter
 }
 
+const compareSessionSummariesDesc = (left: SessionSummary, right: SessionSummary): number => {
+  if (right.createdAt > left.createdAt) return 1
+  if (right.createdAt < left.createdAt) return -1
+  return 0
+}
+
 const sortSessions = (sessions: SessionSummary[]): SessionSummary[] =>
-  [...sessions].sort((left, right) => right.createdAt.localeCompare(left.createdAt))
+  [...sessions].sort(compareSessionSummariesDesc)
+
+const upsertSortedSession = (
+  sessions: SessionSummary[],
+  summary: SessionSummary,
+): SessionSummary[] => {
+  const existingIndex = sessions.findIndex((item) => item.id === summary.id)
+  if (existingIndex === -1) {
+    const first = sessions[0]
+    if (!first || summary.createdAt >= first.createdAt) return [summary, ...sessions]
+    const insertAt = sessions.findIndex((item) => item.createdAt < summary.createdAt)
+    if (insertAt === -1) return [...sessions, summary]
+    return [...sessions.slice(0, insertAt), summary, ...sessions.slice(insertAt)]
+  }
+  const existing = sessions[existingIndex]
+  if (existing && existing.createdAt === summary.createdAt) {
+    const next = [...sessions]
+    next[existingIndex] = summary
+    return next
+  }
+  const withoutExisting = [
+    ...sessions.slice(0, existingIndex),
+    ...sessions.slice(existingIndex + 1),
+  ]
+  const insertAt = withoutExisting.findIndex((item) => item.createdAt < summary.createdAt)
+  if (insertAt === -1) return [...withoutExisting, summary]
+  if (insertAt === 0) return [summary, ...withoutExisting]
+  return [...withoutExisting.slice(0, insertAt), summary, ...withoutExisting.slice(insertAt)]
+}
 
 export const createInitialAppState = (): AppState => ({
   initialized: false,
@@ -125,22 +159,27 @@ export class AppStore {
   public addSessionSummary(summary: SessionSummary): void {
     this.update({
       ...this.state,
-      sessions: sortSessions([
-        summary,
-        ...this.state.sessions.filter((item) => item.id !== summary.id),
-      ]),
+      sessions: upsertSortedSession(this.state.sessions, summary),
     })
   }
 
   public replaceSessionSummary(summary: SessionSummary): void {
-    const exists = this.state.sessions.some((item) => item.id === summary.id)
     this.update({
       ...this.state,
-      sessions: sortSessions(
-        exists
-          ? this.state.sessions.map((item) => (item.id === summary.id ? summary : item))
-          : [summary, ...this.state.sessions],
-      ),
+      sessions: upsertSortedSession(this.state.sessions, summary),
+    })
+  }
+
+  public applyEarthquakeReceived(
+    session: SessionDocument,
+    summary: SessionSummary,
+    fullscreen: boolean,
+  ): void {
+    this.update({
+      ...this.state,
+      sessions: upsertSortedSession(this.state.sessions, summary),
+      ...(this.state.currentSession?.id === session.id ? { currentSession: session } : {}),
+      ...(fullscreen ? { fullscreenEarthquake: session } : {}),
     })
   }
 

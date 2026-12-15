@@ -115,6 +115,9 @@ export class EarthquakeService {
   private refreshPromise: Promise<EarthquakeServiceStatus> | null = null
   private refreshAfterCurrent = false
   private stateWriteTail: Promise<void> = Promise.resolve()
+  private receiverState: ReceiverState | null = null
+  private pendingPersistentIds: string[] | null = null
+  private persistentIdsFlushPromise: Promise<void> | null = null
   private fullscreenWindowState: FullscreenWindowState | null = null
   private fullscreenRetryTimers: NodeJS.Timeout[] = []
   private powerMonitoringActive = false
@@ -218,7 +221,10 @@ export class EarthquakeService {
     this.checkTimer = null
     this.receiver?.destroy()
     this.receiver = null
+    this.pendingPersistentIds = null
+    await this.persistentIdsFlushPromise?.catch(() => undefined)
     await this.stateWriteTail.catch(() => undefined)
+    this.receiverState = null
     const statePath = join(this.dataRoot, 'fcm-state.json')
     await rm(statePath, { force: true })
     this.refreshAfterCurrent = false
@@ -280,6 +286,7 @@ export class EarthquakeService {
     this.checkTimer = null
     this.receiver?.destroy()
     this.receiver = null
+    this.pendingPersistentIds = null
     this.clearFullscreenRetries()
     this.statusListeners.clear()
     this.earthquakeListeners.clear()
@@ -774,20 +781,18 @@ export class EarthquakeService {
         this.settings.earthquakeLatitude,
         this.settings.earthquakeLongitude,
       )
-      await this.saveReceiverState({
-        ...(await this.loadReceiverState()),
-        persistentIds: receiver.persistentIds.slice(-500),
-      })
+      if (earthquake) {
+        await this.processEarthquake(earthquake)
+      } else {
+        this.logger.warn('EarthquakeService', 'An FCM message had no valid earthquake coordinates.')
+      }
+      const persistentIds = receiver.persistentIds.slice(-500)
       this.status = {
         ...this.status,
         persistentMessageCount: receiver.persistentIds.length,
       }
       this.emitStatus()
-      if (!earthquake) {
-        this.logger.warn('EarthquakeService', 'An FCM message had no valid earthquake coordinates.')
-        return
-      }
-      await this.processEarthquake(earthquake)
+      this.persistPersistentIdsInBackground(persistentIds, receiver)
     } catch (error) {
       this.logger.error(
         'EarthquakeService',
@@ -797,12 +802,51 @@ export class EarthquakeService {
     }
   }
 
+  private persistPersistentIdsInBackground(persistentIds: string[], receiver: PushReceiver): void {
+    if (this.receiver !== receiver) return
+    if (this.receiverState) {
+      this.receiverState = { ...this.receiverState, persistentIds }
+    }
+    this.pendingPersistentIds = persistentIds
+    if (this.persistentIdsFlushPromise) return
+
+    const flush = (async () => {
+      while (this.pendingPersistentIds !== null) {
+        const nextPersistentIds = this.pendingPersistentIds
+        this.pendingPersistentIds = null
+        if (this.receiver !== receiver) return
+        const baseState = this.receiverState ?? (await this.loadReceiverState())
+        if (this.receiver !== receiver) return
+        await this.saveReceiverState({
+          ...baseState,
+          persistentIds: nextPersistentIds,
+        })
+      }
+    })()
+      .catch((error: unknown) => {
+        this.logger.warn(
+          'EarthquakeService',
+          'FCM persistent message IDs could not be persisted.',
+          error,
+        )
+      })
+      .finally(() => {
+        if (this.persistentIdsFlushPromise === flush) {
+          this.persistentIdsFlushPromise = null
+        }
+      })
+    this.persistentIdsFlushPromise = flush
+  }
+
   private async processEarthquake(
     earthquake: EarthquakeEvent,
     source: EarthquakeProcessingSource = 'receiver',
   ): Promise<EarthquakeReceivedEvent> {
     const title = this.createSessionTitle(earthquake)
-    const session = await this.storage.upsertEarthquakeSession(earthquake, title)
+    const { session, persistence } = await this.storage.prepareEarthquakeSession(earthquake, title)
+    void persistence.catch((error: unknown) => {
+      this.logger.error('EarthquakeService', 'Earthquake session could not be persisted.', error)
+    })
     const suppressedForStartup =
       source === 'receiver' && isWithinStartupAlertQuietPeriod(this.startedAtMs)
     const shouldNotify = !suppressedForStartup && this.shouldNotify(earthquake)
@@ -815,18 +859,18 @@ export class EarthquakeService {
       })
     }
     const presentation = this.resolvePresentation(earthquake, shouldNotify)
-    if (shouldNotify) {
-      this.showNativeNotification(earthquake, title, session.id)
-    }
-    if (presentation === 'fullscreen') this.showFullscreenWindow()
-    const received = {
+    const received: EarthquakeReceivedEvent = {
       session,
       presentation,
       shouldAlarm: this.shouldPlayAlarm(earthquake, presentation),
     }
+    if (presentation === 'fullscreen') this.showFullscreenWindow()
     this.earthquakeListeners.forEach((listener) => {
       listener(received)
     })
+    if (shouldNotify) {
+      this.showNativeNotification(earthquake, title, session.id)
+    }
     return received
   }
 
@@ -1009,20 +1053,29 @@ export class EarthquakeService {
       )
       const encrypted = legacyEncryptedReceiverStateSchema.safeParse(value)
       if (encrypted.success) {
-        if (!safeStorage.isEncryptionAvailable()) return { persistentIds: [], subscribedTopics: [] }
+        if (!safeStorage.isEncryptionAvailable()) {
+          const empty: ReceiverState = { persistentIds: [], subscribedTopics: [] }
+          this.receiverState = empty
+          return empty
+        }
         const decrypted = safeStorage.decryptString(Buffer.from(encrypted.data.encrypted, 'base64'))
         const migrated = receiverStateSchema.parse(JSON.parse(decrypted))
         await this.saveReceiverState(migrated)
         return migrated
       }
-      return receiverStateSchema.parse(value)
+      const parsed = receiverStateSchema.parse(value)
+      this.receiverState = parsed
+      return parsed
     } catch {
-      return { persistentIds: [], subscribedTopics: [] }
+      const empty: ReceiverState = { persistentIds: [], subscribedTopics: [] }
+      this.receiverState = empty
+      return empty
     }
   }
 
   private async saveReceiverState(state: ReceiverState): Promise<void> {
     const validated = receiverStateSchema.parse(state)
+    this.receiverState = validated
     const operation = this.stateWriteTail
       .catch(() => undefined)
       .then(() =>

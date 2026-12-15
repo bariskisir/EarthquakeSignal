@@ -130,4 +130,37 @@ describe('AppStore', () => {
       update: { state: 'available', version: '1.9.0' },
     })
   })
+
+  it('applies received earthquakes in a single store notification', () => {
+    const store = new AppStore()
+    const existing = session('00000000-0000-4000-8000-000000000001', 'First')
+    store.setCurrentSession(existing)
+    store.addSessionSummary(existing)
+
+    let notifications = 0
+    store.subscribe(() => {
+      notifications += 1
+    })
+
+    const incoming: SessionDocument = {
+      id: '00000000-0000-4000-8000-000000000002',
+      title: 'M6.4 Alert',
+      isDefaultTitle: false,
+      createdAt: '2026-01-02T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    }
+    store.applyEarthquakeReceived(incoming, incoming, true)
+
+    expect(notifications).toBe(1)
+    expect(store.getState().fullscreenEarthquake).toEqual(incoming)
+    expect(store.getState().currentSession).toEqual(existing)
+    expect(store.getState().sessions.map((item) => item.id)).toEqual([incoming.id, existing.id])
+
+    const updatedExisting = { ...existing, title: 'Updated First' }
+    store.applyEarthquakeReceived(updatedExisting, updatedExisting, false)
+
+    expect(notifications).toBe(2)
+    expect(store.getState().currentSession).toEqual(updatedExisting)
+    expect(store.getState().fullscreenEarthquake).toEqual(incoming)
+  })
 })

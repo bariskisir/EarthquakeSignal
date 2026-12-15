@@ -45,6 +45,57 @@ const sessionSchema = z.object({
 
 const DEFAULT_SESSION_TITLE = 'New Session'
 const LEGACY_DEFAULT_TITLE_PATTERN = /^\d{4}-\d{2}-\d{2}\s*(?:\u00b7|\.|T)\s*\d{2}:\d{2}$/
+const INDEX_LOAD_CONCURRENCY = 32
+const DELETE_CONCURRENCY = 32
+
+export interface PreparedEarthquakeSession {
+  session: SessionDocument
+  persistence: Promise<SessionDocument>
+}
+
+const toSessionSummary = (doc: SessionDocument): SessionSummary => ({
+  id: doc.id,
+  title: doc.title,
+  isDefaultTitle: doc.isDefaultTitle,
+  createdAt: doc.createdAt,
+  updatedAt: doc.updatedAt,
+  ...(doc.earthquake?.magnitude !== undefined ? { magnitude: doc.earthquake.magnitude } : {}),
+  ...(doc.earthquake
+    ? {
+        latitude: doc.earthquake.latitude,
+        longitude: doc.earthquake.longitude,
+        ...(doc.earthquake.place !== undefined ? { place: doc.earthquake.place } : {}),
+        ...(doc.earthquake.occurredAt !== undefined
+          ? { occurredAt: doc.earthquake.occurredAt }
+          : {}),
+      }
+    : {}),
+})
+
+const compareSessionSummariesDesc = (left: SessionSummary, right: SessionSummary): number => {
+  if (right.createdAt > left.createdAt) return 1
+  if (right.createdAt < left.createdAt) return -1
+  return 0
+}
+
+const runWithConcurrency = async <T>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T) => Promise<void>,
+): Promise<void> => {
+  let cursor = 0
+  const workerCount = Math.min(concurrency, items.length)
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (cursor < items.length) {
+        const index = cursor
+        cursor += 1
+        const item = items[index]
+        if (item !== undefined) await worker(item)
+      }
+    }),
+  )
+}
 
 const migrateSession = (input: unknown): unknown => {
   if (!input || typeof input !== 'object') return input
@@ -76,6 +127,11 @@ const assertSessionId = (id: string): void => {
 export class SessionStore {
   private readonly sessionsPath: string
   private readonly fileOperationTails = new Map<string, Promise<void>>()
+  private readonly summaryIndex = new Map<string, SessionSummary>()
+  private readonly earthquakeIdIndex = new Map<string, string>()
+  private readonly sessionEarthquakeIds = new Map<string, string>()
+  private indexLoaded = false
+  private indexLoadPromise: Promise<void> | null = null
 
   public constructor(rootPath: string) {
     this.sessionsPath = join(rootPath, 'sessions')
@@ -84,9 +140,11 @@ export class SessionStore {
   public async initialize(): Promise<void> {
     await mkdir(this.sessionsPath, { recursive: true })
     await this.removeObsoleteTemporaryFiles()
+    await this.ensureIndexLoaded()
   }
 
   public async createSession(title?: string): Promise<SessionDocument> {
+    await this.ensureIndexLoaded()
     const now = new Date().toISOString()
     const normalizedTitle = title?.trim().slice(0, 200)
     const session: SessionDocument = {
@@ -97,37 +155,59 @@ export class SessionStore {
       updatedAt: now,
     }
     await this.writeSession(session)
+    this.indexSessionDocument(session)
     return session
+  }
+
+  public async prepareEarthquakeSession(
+    earthquake: EarthquakeEvent,
+    title: string,
+  ): Promise<PreparedEarthquakeSession> {
+    if (!this.indexLoaded) await this.ensureIndexLoaded()
+
+    const normalizedTitle = title.trim().slice(0, 200) || 'Earthquake'
+    const existingId = this.earthquakeIdIndex.get(earthquake.id)
+    const existingSummary = existingId ? this.summaryIndex.get(existingId) : undefined
+    const isNewSession = existingId === undefined || existingSummary === undefined
+    const sessionId = isNewSession ? randomUUID() : existingId
+    const createdAt = isNewSession ? earthquake.receivedAt : existingSummary.createdAt
+
+    const validated = sessionSchema.parse({
+      id: sessionId,
+      title: normalizedTitle,
+      isDefaultTitle: false,
+      createdAt,
+      updatedAt: earthquake.receivedAt,
+      earthquake,
+      ...(earthquake.magnitude !== undefined ? { magnitude: earthquake.magnitude } : {}),
+    })
+
+    this.indexSessionDocument(validated)
+    const indexedSummary = this.summaryIndex.get(validated.id)
+    const filePath = this.sessionPath(validated.id)
+    const persistence = this.writeJsonFile(filePath, validated).then(
+      () => validated,
+      (error: unknown) => {
+        if (this.summaryIndex.get(validated.id) === indexedSummary) {
+          if (isNewSession) {
+            this.unindexSession(validated.id)
+          } else if (existingSummary) {
+            this.summaryIndex.set(validated.id, existingSummary)
+          }
+        }
+        throw error
+      },
+    )
+
+    return { session: validated, persistence }
   }
 
   public async upsertEarthquakeSession(
     earthquake: EarthquakeEvent,
     title: string,
   ): Promise<SessionDocument> {
-    const summaries = await this.listSessions()
-    for (const summary of summaries) {
-      const existing = await this.tryReadSession(this.sessionPath(summary.id))
-      if (existing?.earthquake?.id !== earthquake.id) continue
-      return this.updateSession(existing.id, (session) => {
-        session.title = title.trim().slice(0, 200) || 'Earthquake'
-        session.isDefaultTitle = false
-        session.updatedAt = earthquake.receivedAt
-        session.earthquake = earthquake
-        session.magnitude = earthquake.magnitude
-      })
-    }
-
-    const session: SessionDocument = {
-      id: randomUUID(),
-      title: title.trim().slice(0, 200) || 'Earthquake',
-      isDefaultTitle: false,
-      createdAt: earthquake.receivedAt,
-      updatedAt: earthquake.receivedAt,
-      earthquake,
-      magnitude: earthquake.magnitude,
-    }
-    await this.writeSession(session)
-    return session
+    const { persistence } = await this.prepareEarthquakeSession(earthquake, title)
+    return persistence
   }
 
   public async getSession(id: string): Promise<SessionDocument> {
@@ -137,44 +217,23 @@ export class SessionStore {
   }
 
   public async listSessions(): Promise<SessionSummary[]> {
-    const entries = await readdir(this.sessionsPath, { withFileTypes: true })
-    const documents = await Promise.all(
-      entries
-        .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
-        .map((entry) => this.tryReadSession(join(this.sessionsPath, entry.name))),
+    await this.ensureIndexLoaded()
+    return Array.from(this.summaryIndex.values(), (summary) => ({ ...summary })).sort(
+      compareSessionSummariesDesc,
     )
-
-    return documents
-      .filter((document): document is SessionDocument => document !== null)
-      .sort((left, right) => right.createdAt.localeCompare(left.createdAt))
-      .map((doc) => ({
-        id: doc.id,
-        title: doc.title,
-        isDefaultTitle: doc.isDefaultTitle,
-        createdAt: doc.createdAt,
-        updatedAt: doc.updatedAt,
-        ...(doc.earthquake?.magnitude !== undefined ? { magnitude: doc.earthquake.magnitude } : {}),
-        ...(doc.earthquake
-          ? {
-              latitude: doc.earthquake.latitude,
-              longitude: doc.earthquake.longitude,
-              ...(doc.earthquake.place !== undefined ? { place: doc.earthquake.place } : {}),
-              ...(doc.earthquake.occurredAt !== undefined
-                ? { occurredAt: doc.earthquake.occurredAt }
-                : {}),
-            }
-          : {}),
-      }))
   }
 
   public async renameSession(id: string, title: string): Promise<SessionDocument> {
+    await this.ensureIndexLoaded()
     const normalizedTitle = title.trim().slice(0, 200)
     if (!normalizedTitle) throw new Error('Session title cannot be empty.')
-    return this.updateSession(id, (session) => {
+    const updated = await this.updateSession(id, (session) => {
       session.title = normalizedTitle
       session.isDefaultTitle = false
       session.updatedAt = new Date().toISOString()
     })
+    this.indexSessionDocument(updated)
+    return updated
   }
 
   public async deleteSession(id: string): Promise<DeleteSessionResult> {
@@ -183,39 +242,132 @@ export class SessionStore {
   }
 
   private async deleteSessionUnlocked(id: string): Promise<DeleteSessionResult> {
-    const sessions = await this.listSessions()
-    if (!sessions.some((session) => session.id === id)) return { deleted: false }
+    await this.ensureIndexLoaded()
+    const existingSummary = this.summaryIndex.get(id)
+    if (!existingSummary) return { deleted: false }
 
+    const existingEarthquakeId = this.sessionEarthquakeIds.get(id)
+    this.unindexSession(id)
+    const filePath = this.sessionPath(id)
     try {
-      await this.withFileLock(this.sessionPath(id), () => unlink(this.sessionPath(id)))
+      await this.withFileLock(filePath, () => unlink(filePath))
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+        this.summaryIndex.set(id, existingSummary)
+        if (existingEarthquakeId) {
+          this.sessionEarthquakeIds.set(id, existingEarthquakeId)
+          if (!this.earthquakeIdIndex.has(existingEarthquakeId)) {
+            this.earthquakeIdIndex.set(existingEarthquakeId, id)
+          }
+        }
+        throw error
+      }
     }
     return { deleted: true }
   }
 
   public async deleteAllSessions(filter: EarthquakeFilter = 'all'): Promise<string[]> {
     return this.withFileLock(this.sessionsPath, async () => {
-      const entries = await readdir(this.sessionsPath, { withFileTypes: true })
-      const candidates = await Promise.all(
-        entries
-          .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
-          .map(async (entry) => {
-            const filePath = join(this.sessionsPath, entry.name)
-            return { document: await this.tryReadSession(filePath), filePath }
-          }),
-      )
+      await this.ensureIndexLoaded()
       const threshold = filter === 'all' ? null : Number(filter)
-      const targets = candidates.filter(({ document }) => {
-        if (threshold === null) return true
-        const magnitude = document?.earthquake?.magnitude
-        return magnitude !== undefined && magnitude >= threshold
+      const targets: SessionSummary[] = []
+      for (const summary of this.summaryIndex.values()) {
+        if (threshold === null) {
+          targets.push(summary)
+        } else if (summary.magnitude !== undefined && summary.magnitude >= threshold) {
+          targets.push(summary)
+        }
+      }
+
+      for (const summary of targets) {
+        this.unindexSession(summary.id)
+      }
+
+      await runWithConcurrency(targets, DELETE_CONCURRENCY, async (summary) => {
+        const filePath = this.sessionPath(summary.id)
+        try {
+          await this.withFileLock(filePath, () => unlink(filePath))
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        }
       })
-      await Promise.all(
-        targets.map(({ filePath }) => this.withFileLock(filePath, () => unlink(filePath))),
-      )
-      return targets.flatMap(({ document }) => (document ? [document.id] : []))
+
+      if (filter === 'all') {
+        const entries = await readdir(this.sessionsPath, { withFileTypes: true })
+        const strayFiles = entries
+          .filter(
+            (entry) =>
+              entry.isFile() &&
+              entry.name.endsWith('.json') &&
+              !this.summaryIndex.has(entry.name.slice(0, -5)),
+          )
+          .map((entry) => join(this.sessionsPath, entry.name))
+        await runWithConcurrency(strayFiles, DELETE_CONCURRENCY, async (filePath) => {
+          try {
+            await this.withFileLock(filePath, () => unlink(filePath))
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+          }
+        })
+      }
+
+      return targets.map((summary) => summary.id)
     })
+  }
+
+  private async ensureIndexLoaded(): Promise<void> {
+    if (this.indexLoaded) return
+    if (this.indexLoadPromise) return this.indexLoadPromise
+    const load = this.loadIndexFromDisk()
+      .then(() => {
+        this.indexLoaded = true
+      })
+      .finally(() => {
+        if (this.indexLoadPromise === load) this.indexLoadPromise = null
+      })
+    this.indexLoadPromise = load
+    return load
+  }
+
+  private async loadIndexFromDisk(): Promise<void> {
+    const entries = await readdir(this.sessionsPath, { withFileTypes: true })
+    const files = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.json'))
+      .map((entry) => join(this.sessionsPath, entry.name))
+    await runWithConcurrency(files, INDEX_LOAD_CONCURRENCY, async (filePath) => {
+      const doc = await this.tryReadSession(filePath)
+      if (doc) this.indexSessionDocument(doc)
+    })
+  }
+
+  private indexSessionDocument(doc: SessionDocument): void {
+    this.summaryIndex.set(doc.id, toSessionSummary(doc))
+    const previousEarthquakeId = this.sessionEarthquakeIds.get(doc.id)
+    if (previousEarthquakeId && previousEarthquakeId !== doc.earthquake?.id) {
+      if (this.earthquakeIdIndex.get(previousEarthquakeId) === doc.id) {
+        this.earthquakeIdIndex.delete(previousEarthquakeId)
+      }
+      this.sessionEarthquakeIds.delete(doc.id)
+    }
+    if (doc.earthquake) {
+      const existingId = this.earthquakeIdIndex.get(doc.earthquake.id)
+      const existingSummary = existingId ? this.summaryIndex.get(existingId) : undefined
+      if (!existingSummary || doc.createdAt >= existingSummary.createdAt) {
+        this.earthquakeIdIndex.set(doc.earthquake.id, doc.id)
+      }
+      this.sessionEarthquakeIds.set(doc.id, doc.earthquake.id)
+    }
+  }
+
+  private unindexSession(sessionId: string): void {
+    this.summaryIndex.delete(sessionId)
+    const earthquakeId = this.sessionEarthquakeIds.get(sessionId)
+    if (earthquakeId) {
+      this.sessionEarthquakeIds.delete(sessionId)
+      if (this.earthquakeIdIndex.get(earthquakeId) === sessionId) {
+        this.earthquakeIdIndex.delete(earthquakeId)
+      }
+    }
   }
 
   private async tryReadSession(filePath: string): Promise<SessionDocument | null> {
