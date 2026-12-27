@@ -1,6 +1,5 @@
 import { SIDEBAR_WIDTH_LIMITS } from '@shared/constants'
 import type { SidebarState } from '@shared/types'
-import { z } from 'zod'
 
 export interface WindowBounds {
   x: number
@@ -17,29 +16,65 @@ export interface PersistedWindowState {
   sidebar?: SidebarState | undefined
 }
 
-const boundsSchema = z.object({
-  x: z.number().int().min(-100_000).max(100_000),
-  y: z.number().int().min(-100_000).max(100_000),
-  width: z.number().int().min(1).max(100_000),
-  height: z.number().int().min(1).max(100_000),
-})
+const isIntInRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
 
-const sidebarSchema = z.object({
-  open: z.boolean(),
-  width: z.number().int().min(SIDEBAR_WIDTH_LIMITS.min).max(SIDEBAR_WIDTH_LIMITS.max).optional(),
-})
+const parseBounds = (input: unknown): WindowBounds | null => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const record = input as Record<string, unknown>
+  if (
+    !isIntInRange(record.x, -100_000, 100_000) ||
+    !isIntInRange(record.y, -100_000, 100_000) ||
+    !isIntInRange(record.width, 1, 100_000) ||
+    !isIntInRange(record.height, 1, 100_000)
+  ) {
+    return null
+  }
+  return { x: record.x, y: record.y, width: record.width, height: record.height }
+}
 
-const windowStateSchema = z.object({
-  revision: z.literal(1),
-  bounds: boundsSchema,
-  maximized: z.boolean(),
-  fullScreen: z.boolean(),
-  sidebar: sidebarSchema.optional(),
-})
+const parseSidebarState = (input: unknown): SidebarState | null => {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const record = input as Record<string, unknown>
+  if (typeof record.open !== 'boolean') return null
+  if (record.width !== undefined) {
+    if (!isIntInRange(record.width, SIDEBAR_WIDTH_LIMITS.min, SIDEBAR_WIDTH_LIMITS.max)) {
+      return null
+    }
+    return { open: record.open, width: record.width }
+  }
+  return { open: record.open }
+}
 
 export const parsePersistedWindowState = (input: unknown): PersistedWindowState | null => {
-  const parsed = windowStateSchema.safeParse(input)
-  return parsed.success ? parsed.data : null
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null
+  const record = input as Record<string, unknown>
+  if (
+    record.revision !== 1 ||
+    typeof record.maximized !== 'boolean' ||
+    typeof record.fullScreen !== 'boolean'
+  ) {
+    return null
+  }
+  const bounds = parseBounds(record.bounds)
+  if (!bounds) return null
+  if (record.sidebar !== undefined) {
+    const sidebar = parseSidebarState(record.sidebar)
+    if (!sidebar) return null
+    return {
+      revision: 1,
+      bounds,
+      maximized: record.maximized,
+      fullScreen: record.fullScreen,
+      sidebar,
+    }
+  }
+  return {
+    revision: 1,
+    bounds,
+    maximized: record.maximized,
+    fullScreen: record.fullScreen,
+  }
 }
 
 const intersectionArea = (left: WindowBounds, right: WindowBounds): number => {

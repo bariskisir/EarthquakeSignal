@@ -113,6 +113,10 @@ const ja = {
     delete: '削除',
     rename: '名前を変更',
     cancel: 'キャンセル',
+    show: '表示',
+    hide: '非表示',
+    dismiss: '閉じる',
+    retry: '再試行',
   },
   nav: {
     sessions: '地震',

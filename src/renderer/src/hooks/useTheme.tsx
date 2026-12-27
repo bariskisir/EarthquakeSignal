@@ -4,6 +4,7 @@ import {
   type PropsWithChildren,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
 } from 'react'
@@ -34,13 +35,13 @@ export const ThemeProvider = ({ children }: PropsWithChildren): React.JSX.Elemen
 
   const theme = mode === 'system' ? systemTheme : mode
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.setAttribute('theme-mode', theme)
     document.documentElement.style.colorScheme = theme
     void window.app?.setTheme(theme)
   }, [theme])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.body.setAttribute('accent-color', accentColor)
   }, [accentColor])
 

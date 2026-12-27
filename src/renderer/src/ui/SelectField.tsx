@@ -42,13 +42,32 @@ interface SelectFieldProps<T extends string, O extends SelectOption<T> = SelectO
 interface PopupPosition {
   left: number
   width: number
+  maxHeight: number
   top?: number
   bottom?: number
 }
 
 const POPUP_GAP = 4
 const POPUP_MAX_HEIGHT = 300
+const POPUP_MIN_HEIGHT = 80
 const VIEWPORT_MARGIN = 8
+const TITLEBAR_SAFE_TOP = 43
+
+const findScrollBounds = (element: HTMLElement): { top: number; bottom: number } => {
+  let top = TITLEBAR_SAFE_TOP
+  let bottom = window.innerHeight
+  let parent = element.parentElement
+  while (parent && parent !== document.body) {
+    const overflowY = getComputedStyle(parent).overflowY
+    if (overflowY === 'auto' || overflowY === 'scroll') {
+      const bounds = parent.getBoundingClientRect()
+      top = Math.max(top, bounds.top)
+      bottom = Math.min(bottom, bounds.bottom)
+    }
+    parent = parent.parentElement
+  }
+  return { top, bottom }
+}
 
 export const SelectField = <T extends string, O extends SelectOption<T> = SelectOption<T>>({
   value,
@@ -99,10 +118,14 @@ export const SelectField = <T extends string, O extends SelectOption<T> = Select
     return filtered
   }, [filterOption, options, query, searchable, sortOptions])
 
-  const updatePosition = useCallback(() => {
+  const updatePosition = useCallback((): boolean => {
     const anchor = popupAnchorRef?.current ?? triggerRef.current
-    if (!anchor) return
+    if (!anchor) return false
     const rect = anchor.getBoundingClientRect()
+    const scrollBounds = findScrollBounds(anchor)
+    if (rect.top < scrollBounds.top || rect.bottom > scrollBounds.bottom) {
+      return false
+    }
     const width = Math.max(rect.width, popupMinWidth ?? 0)
     const maxLeft = Math.max(VIEWPORT_MARGIN, window.innerWidth - width - VIEWPORT_MARGIN)
     const left = Math.min(Math.max(VIEWPORT_MARGIN, rect.left), maxLeft)
@@ -111,22 +134,30 @@ export const SelectField = <T extends string, O extends SelectOption<T> = Select
       visibleOptions.length * 34 + (searchable ? 46 : 10),
     )
     const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_MARGIN
-    const spaceAbove = rect.top - VIEWPORT_MARGIN
+    const spaceAbove = rect.top - TITLEBAR_SAFE_TOP
     const placeAbove = spaceBelow < estimatedHeight && spaceAbove > spaceBelow
+    const available = placeAbove ? spaceAbove : spaceBelow
+    const maxHeight = Math.max(
+      POPUP_MIN_HEIGHT,
+      Math.min(POPUP_MAX_HEIGHT, Math.floor(available - POPUP_GAP)),
+    )
 
     if (placeAbove) {
       setPosition({
         left,
         width,
+        maxHeight,
         bottom: window.innerHeight - rect.top + POPUP_GAP,
       })
-      return
+      return true
     }
     setPosition({
       left,
       width,
+      maxHeight,
       top: rect.bottom + POPUP_GAP,
     })
+    return true
   }, [popupAnchorRef, popupMinWidth, searchable, visibleOptions.length])
 
   const closeMenu = useCallback((returnFocus = false) => {
@@ -177,11 +208,11 @@ export const SelectField = <T extends string, O extends SelectOption<T> = Select
     const handleScroll = (event: Event): void => {
       const target = event.target as Node | null
       if (target && popupRef.current?.contains(target)) return
-      updatePosition()
+      if (!updatePosition()) closeMenu(false)
     }
 
     const handleResize = (): void => {
-      updatePosition()
+      if (!updatePosition()) closeMenu(false)
     }
 
     document.addEventListener('mousedown', handlePointerDown)
@@ -194,13 +225,15 @@ export const SelectField = <T extends string, O extends SelectOption<T> = Select
     }
   }, [closeMenu, open, searchable, updatePosition])
 
+  const positioned = position !== null
+
   useEffect(() => {
-    if (!open || highlightedIndex < 0) return
+    if (!open || !positioned || highlightedIndex < 0) return
     const item = listRef.current?.children.item(highlightedIndex)
     if (item instanceof HTMLElement) {
       item.scrollIntoView({ block: 'nearest' })
     }
-  }, [highlightedIndex, open])
+  }, [highlightedIndex, open, positioned])
 
   const handleNavigationKey = (event: React.KeyboardEvent<HTMLElement>): void => {
     if (disabled || options.length === 0) return
@@ -304,6 +337,7 @@ export const SelectField = <T extends string, O extends SelectOption<T> = Select
             style={{
               left: `${position.left}px`,
               width: `${position.width}px`,
+              maxHeight: `${position.maxHeight}px`,
               ...(position.top !== undefined ? { top: `${position.top}px` } : {}),
               ...(position.bottom !== undefined ? { bottom: `${position.bottom}px` } : {}),
             }}

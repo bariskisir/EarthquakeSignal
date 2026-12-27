@@ -1,4 +1,5 @@
-import { Download, ExternalLink } from 'lucide-react'
+import { Download, ExternalLink, RotateCcw, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import logoUrl from '../../../build/icon.svg'
 import styles from './App.module.css'
 import { FullscreenEarthquakeAlert } from './features/workspace/FullscreenEarthquakeAlert'
@@ -15,8 +16,11 @@ import { useAppSelector } from './state/useAppStore'
 import { Button } from './ui/Button'
 import { ToastProvider } from './ui/Toast'
 
+const shouldShowUpdateNotice = (update: { state: string; pageUrl?: string }): boolean =>
+  update.state === 'downloaded' || (update.state === 'available' && update.pageUrl !== undefined)
+
 const AppContent = (): React.JSX.Element => {
-  useAppBootstrap()
+  const { bootstrapFailed, retryBootstrap } = useAppBootstrap()
   const initialized = useAppSelector((state) => state.initialized)
   const page = useAppSelector((state) => state.page)
   const navbarPosition = useAppSelector((state) => state.settings.navbarPosition)
@@ -24,12 +28,31 @@ const AppContent = (): React.JSX.Element => {
   const settingsCommands = useSettingsCommands()
   const desktop = useDesktopCommands()
   const { t } = useTranslation()
+  const [dismissedNoticeKey, setDismissedNoticeKey] = useState<string | null>(null)
+  const [installingUpdate, setInstallingUpdate] = useState(false)
+
+  useEffect(() => {
+    if (update.state === 'checking') setDismissedNoticeKey(null)
+  }, [update.state])
+
+  const noticeKey = `${update.state}:${update.version ?? ''}`
+  const showUpdateNotice = shouldShowUpdateNotice(update) && dismissedNoticeKey !== noticeKey
+
+  const handleInstallUpdate = (): void => {
+    setInstallingUpdate(true)
+    void desktop.installUpdate().finally(() => setInstallingUpdate(false))
+  }
 
   if (!initialized) {
     return (
       <div className={styles.loadingScreen}>
         <img className={styles.loadingLogo} src={logoUrl} alt="" />
-        <span>{t('common.loading')}</span>
+        <span>{bootstrapFailed ? t('errors.generic') : t('common.loading')}</span>
+        {bootstrapFailed && (
+          <Button size="sm" icon={<RotateCcw size={13} />} onClick={retryBootstrap}>
+            {t('common.retry')}
+          </Button>
+        )}
       </div>
     )
   }
@@ -50,33 +73,39 @@ const AppContent = (): React.JSX.Element => {
         </div>
       </div>
 
-      {update.state === 'downloaded' && (
-        <div className={styles.updateNotice} role="status">
-          <span>{t('settings.readyToInstall', { version: update.version })}</span>
+      {showUpdateNotice && (
+        <div className={styles.updateNotice} role="status" aria-live="polite">
+          {update.state === 'downloaded' ? (
+            <Download size={15} className={styles.updateNoticeIcon} />
+          ) : (
+            <ExternalLink size={15} className={styles.updateNoticeIcon} />
+          )}
+          <span className={styles.updateNoticeText}>
+            {update.state === 'downloaded'
+              ? t('settings.readyToInstall', { version: update.version })
+              : t('settings.updateAvailable', { version: update.version })}
+          </span>
           <Button
             size="sm"
             variant="primary"
-            icon={<Download size={13} />}
-            onClick={() => void desktop.installUpdate()}
+            loading={update.state === 'downloaded' && installingUpdate}
+            onClick={() =>
+              update.state === 'downloaded'
+                ? handleInstallUpdate()
+                : update.pageUrl && void desktop.openExternal(update.pageUrl)
+            }
           >
-            {t('settings.installNow')}
+            {update.state === 'downloaded'
+              ? t('settings.installNow')
+              : t('settings.openDownloadPage')}
           </Button>
-        </div>
-      )}
-
-      {update.state === 'available' && update.pageUrl && (
-        <div className={styles.updateNotice} role="status">
-          <span>{t('settings.updateAvailable', { version: update.version })}</span>
           <Button
             size="sm"
-            variant="primary"
-            icon={<ExternalLink size={13} />}
-            onClick={() => {
-              if (update.pageUrl) void desktop.openExternal(update.pageUrl)
-            }}
-          >
-            {t('settings.openDownloadPage')}
-          </Button>
+            variant="ghost"
+            aria-label={t('common.dismiss')}
+            icon={<X size={14} />}
+            onClick={() => setDismissedNoticeKey(noticeKey)}
+          />
         </div>
       )}
 

@@ -1,6 +1,6 @@
 {
   "name": "earthquake-signal",
-  "version": "1.9.1",
+  "version": "1.10.0",
   "description": "Earthquake Signal desktop application",
   "main": "./out/main/index.js",
   "author": "bariskisir",
@@ -29,27 +29,32 @@
   },
   "dependencies": {
     "@eneris/push-receiver": "^4.4.0",
-    "electron-log": "5.4.4",
-    "leaflet": "^1.9.4",
-    "zod": "4.6.7"
+    "koffi": "3.5.1",
+    "leaflet": "^1.9.4"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
-    "@types/leaflet": "^1.9.22",
+    "@biomejs/biome": "2.6.12",
+    "@types/leaflet": "^1.9.23",
     "@types/node": "26.6.12",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.1",
-    "electron": "45.7.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "electron": "45.8.2",
     "electron-builder": "26.18.0",
-    "lucide-react": "1.91.0",
+    "lucide-react": "1.96.0",
     "prettier": "3.10.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "typescript": "7.0.2",
-    "vite": "8.4.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
     "vite-plugin-electron": "1.2.0",
     "vitest": "5.1.2"
+  },
+  "overrides": {
+    "minimatch@>=7.0.0 <=11.0.7": "^11.0.28",
+    "protobufjs@<=7.6.5": "^7.6.6",
+    "semver@>=7.0.0 <=7.8.5": "^7.8.6",
+    "tar@<=8.0.1": "^8.2.2"
   },
   "engines": {
     "node": ">=24.0.0"
@@ -58,6 +63,10 @@
     "appId": "com.bariskisir.earthquakesignal",
     "productName": "Earthquake Signal",
     "asar": true,
+    "asarUnpack": [
+      "**/*.node"
+    ],
+    "npmRebuild": false,
     "directories": {
       "output": "release"
     },
@@ -108,5 +117,10 @@
       "category": "Utility",
       "artifactName": "Earthquake-Signal-${version}-linux-${arch}.${ext}"
     }
+  },
+  "allowScripts": {
+    "electron-winstaller@5.4.0": true,
+    "koffi@3.5.1": true,
+    "protobufjs@7.6.6": true
   }
 }

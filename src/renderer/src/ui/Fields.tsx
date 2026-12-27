@@ -1,5 +1,6 @@
 import { Eye, EyeOff, Minus, Plus, Search, X } from 'lucide-react'
-import { type KeyboardEvent, useEffect, useState } from 'react'
+import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { useTranslation } from '@renderer/hooks/useTranslation'
 import styles from './Field.module.css'
 
 interface TextFieldProps {
@@ -64,6 +65,7 @@ export const SecretField = ({
   onKeyDown,
 }: SecretFieldProps): React.JSX.Element => {
   const [visible, setVisible] = useState(false)
+  const { t } = useTranslation()
 
   return (
     <div className={`${styles.secretWrap} ${className ?? ''}`}>
@@ -83,8 +85,9 @@ export const SecretField = ({
         type="button"
         className={styles.iconActionButton}
         disabled={disabled}
-        tabIndex={-1}
-        aria-label={visible ? 'Hide' : 'Show'}
+        aria-pressed={visible}
+        aria-label={visible ? t('common.hide') : t('common.show')}
+        onMouseDown={(event) => event.preventDefault()}
         onClick={() => setVisible((current) => !current)}
       >
         {visible ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -346,6 +349,8 @@ interface NumberFieldProps {
   onChange: (value: number) => void
 }
 
+const NUMBER_COMMIT_DELAY_MS = 600
+
 export const NumberField = ({
   value,
   min,
@@ -356,41 +361,133 @@ export const NumberField = ({
   onChange,
 }: NumberFieldProps): React.JSX.Element => {
   const [draft, setDraft] = useState(String(value))
+  const focusedRef = useRef(false)
+  const draftRef = useRef(String(value))
+  const valueRef = useRef(value)
+  const boundsRef = useRef({ min, max })
+  const onChangeRef = useRef(onChange)
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  valueRef.current = value
+  boundsRef.current = { min, max }
+  onChangeRef.current = onChange
+
+  const clearTimer = useCallback((): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
-    setDraft(String(value))
+    if (!focusedRef.current) {
+      const next = String(value)
+      setDraft(next)
+      draftRef.current = next
+    }
   }, [value])
 
-  const commit = (raw: string): void => {
-    const parsed = Number(raw)
-    if (raw.trim() === '' || !Number.isFinite(parsed)) {
-      setDraft(String(value))
-      return
+  const commit = useCallback(
+    (raw: string): void => {
+      clearTimer()
+      const trimmed = raw.trim()
+      const parsed = Number(trimmed)
+      if (trimmed === '' || !Number.isFinite(parsed)) {
+        const fallback = String(valueRef.current)
+        setDraft(fallback)
+        draftRef.current = fallback
+        return
+      }
+      const { min: lo, max: hi } = boundsRef.current
+      const clamped = Math.min(hi, Math.max(lo, Math.round(parsed)))
+      const nextText = String(clamped)
+      setDraft(nextText)
+      draftRef.current = nextText
+      if (clamped !== valueRef.current) onChangeRef.current(clamped)
+    },
+    [clearTimer],
+  )
+
+  useEffect(() => {
+    return () => {
+      clearTimer()
+      const trimmed = draftRef.current.trim()
+      const parsed = Number(trimmed)
+      if (trimmed === '' || !Number.isFinite(parsed)) return
+      const { min: lo, max: hi } = boundsRef.current
+      const clamped = Math.min(hi, Math.max(lo, Math.round(parsed)))
+      if (clamped !== valueRef.current) onChangeRef.current(clamped)
     }
-    const clamped = Math.min(max, Math.max(min, Math.round(parsed)))
-    setDraft(String(clamped))
+  }, [clearTimer])
+
+  const stepBy = (delta: number): void => {
+    clearTimer()
+    const parsed = Number(draftRef.current.trim())
+    const base = draftRef.current.trim() !== '' && Number.isFinite(parsed) ? parsed : value
+    const clamped = Math.min(max, Math.max(min, Math.round(base) + delta))
+    const nextText = String(clamped)
+    setDraft(nextText)
+    draftRef.current = nextText
     if (clamped !== value) onChange(clamped)
   }
+
+  const trimmedDraft = draft.trim()
+  const parsedDraft = Number(trimmedDraft)
+  const invalidDraft =
+    trimmedDraft !== '' && (!/^-?\d+$/.test(trimmedDraft) || parsedDraft < min || parsedDraft > max)
 
   return (
     <input
       type="text"
       inputMode="numeric"
+      role="spinbutton"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={value}
+      aria-invalid={invalidDraft || undefined}
       className={`${styles.field} ${styles.numberField} ${className ?? ''}`}
       value={draft}
       disabled={disabled}
       aria-label={ariaLabel}
+      onFocus={() => {
+        focusedRef.current = true
+      }}
       onChange={(event) => {
         const next = event.target.value
         setDraft(next)
-        const parsed = Number(next)
-        if (next.trim() !== '' && Number.isFinite(parsed) && parsed >= min && parsed <= max) {
-          onChange(Math.round(parsed))
-        }
+        draftRef.current = next
+        clearTimer()
+        const trimmed = next.trim()
+        if (!/^-?\d+$/.test(trimmed)) return
+        const parsed = Number(trimmed)
+        if (parsed < min || parsed > max) return
+        timerRef.current = setTimeout(() => {
+          timerRef.current = null
+          if (parsed !== valueRef.current) onChangeRef.current(parsed)
+        }, NUMBER_COMMIT_DELAY_MS)
       }}
-      onBlur={() => commit(draft)}
+      onBlur={() => {
+        focusedRef.current = false
+        commit(draftRef.current)
+      }}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') commit(draft)
+        if (event.key === 'Enter') {
+          event.preventDefault()
+          commit(draftRef.current)
+        } else if (event.key === 'Escape') {
+          event.preventDefault()
+          clearTimer()
+          const fallback = String(valueRef.current)
+          setDraft(fallback)
+          draftRef.current = fallback
+          event.currentTarget.blur()
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault()
+          stepBy(1)
+        } else if (event.key === 'ArrowDown') {
+          event.preventDefault()
+          stepBy(-1)
+        }
       }}
     />
   )

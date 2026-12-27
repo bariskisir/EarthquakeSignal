@@ -1,7 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS } from '../src/shared/defaults'
 import type { AppSettings, AppSettingsPatch } from '../src/shared/types'
-import { SettingsPersistenceQueue } from '../src/renderer/src/state/SettingsPersistenceQueue'
+import {
+  applySettingsPatch,
+  SettingsPersistenceQueue,
+} from '../src/renderer/src/state/SettingsPersistenceQueue'
+
+describe('applySettingsPatch', () => {
+  it('merges defined patch fields without mutating current settings', () => {
+    const next = applySettingsPatch(DEFAULT_SETTINGS, { theme: 'dark', accentColor: 'orange' })
+    expect(next).toMatchObject({ theme: 'dark', accentColor: 'orange' })
+    expect(DEFAULT_SETTINGS.theme).toBe('system')
+  })
+})
 
 describe('SettingsPersistenceQueue', () => {
   it('serialises two concurrent patches so the second sees the first result', async () => {

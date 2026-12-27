@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { translate } from '@renderer/i18n'
 import { playEarthquakeAlarm, stopEarthquakeAlarm } from '@renderer/services/EarthquakeAlarmService'
 import { createRendererLogger } from '@renderer/services/RendererLogger'
@@ -9,12 +9,17 @@ import { toSessionSummary } from '@renderer/utils/formatters'
 
 const logger = createRendererLogger('AppBootstrap')
 
-export const useAppBootstrap = (): void => {
+export const useAppBootstrap = (): {
+  bootstrapFailed: boolean
+  retryBootstrap: () => void
+} => {
   const initialized = useAppSelector((state) => state.initialized)
   const sessionsSidebarOpen = useAppSelector((state) => state.sessionsSidebarOpen)
   const sessionsSidebarWidth = useAppSelector((state) => state.sessionsSidebarWidth)
+  const [bootstrapFailed, setBootstrapFailed] = useState(false)
   const toast = useToast()
   const toastRef = useRef(toast)
+  const activeRef = useRef(true)
 
   useEffect(() => {
     toastRef.current = toast
@@ -29,9 +34,25 @@ export const useAppBootstrap = (): void => {
       })
   }, [initialized, sessionsSidebarOpen, sessionsSidebarWidth])
 
-  useEffect(() => {
-    let active = true
+  const loadBootstrap = useCallback(() => {
+    setBootstrapFailed(false)
+    void window.app
+      .bootstrap()
+      .then((payload) => {
+        if (!activeRef.current) return
+        appStore.hydrate(payload)
+        document.documentElement.lang = payload.settings.uiLanguage
+      })
+      .catch((error: unknown) => {
+        if (!activeRef.current) return
+        setBootstrapFailed(true)
+        logger.error('Renderer bootstrap failed.', error)
+        toastRef.current.showError(translate('en', 'errors.generic'))
+      })
+  }, [])
 
+  useEffect(() => {
+    activeRef.current = true
     const cleanup = [
       window.app.onUpdateState((event) => appStore.setUpdateState(event)),
       window.app.onSettingsOpenRequested(() => appStore.setPage('settings')),
@@ -60,24 +81,16 @@ export const useAppBootstrap = (): void => {
       }),
     ]
 
-    void window.app
-      .bootstrap()
-      .then((payload) => {
-        if (!active) return
-        appStore.hydrate(payload)
-        document.documentElement.lang = payload.settings.uiLanguage
-      })
-      .catch((error: unknown) => {
-        logger.error('Renderer bootstrap failed.', error)
-        toastRef.current.showError(translate('en', 'errors.generic'))
-      })
+    loadBootstrap()
 
     return () => {
-      active = false
+      activeRef.current = false
       cleanup.forEach((unsubscribe) => {
         unsubscribe()
       })
       stopEarthquakeAlarm()
     }
-  }, [])
+  }, [loadBootstrap])
+
+  return { bootstrapFailed, retryBootstrap: loadBootstrap }
 }

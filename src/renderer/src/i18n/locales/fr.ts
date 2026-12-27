@@ -119,6 +119,10 @@ const fr = {
     delete: 'Supprimer',
     rename: 'Renommer',
     cancel: 'Annuler',
+    show: 'Afficher',
+    hide: 'Masquer',
+    dismiss: 'Ignorer',
+    retry: 'Réessayer',
   },
   nav: {
     sessions: 'Séismes',

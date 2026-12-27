@@ -2,7 +2,7 @@ import { renameSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { APP_NAME } from '@shared/appInfo'
-import type { SidebarState } from '@shared/types'
+import type { ResolvedTheme, SidebarState } from '@shared/types'
 import { app, BrowserWindow, screen } from 'electron'
 import type { AppLogger } from '../logging/Logger'
 import { isTrustedRendererNavigation } from './NavigationPolicy'
@@ -13,6 +13,8 @@ import {
 } from './WindowState'
 
 const REVEAL_WINDOW_FALLBACK_MS = 250
+const STATE_SAVE_DEBOUNCE_MS = 250
+const HEALTH_CHECK_DELAY_MS = 1_000
 
 export class WindowManager {
   private mainWindow: BrowserWindow | null = null
@@ -20,6 +22,8 @@ export class WindowManager {
   private readonly statePath: string
   private state: PersistedWindowState | null = null
   private stateSaveTimer: ReturnType<typeof setTimeout> | null = null
+  private revealFallbackTimer: ReturnType<typeof setTimeout> | null = null
+  private healthCheckTimer: ReturnType<typeof setTimeout> | null = null
   private logger: AppLogger | null = null
 
   public constructor(dataRoot: string) {
@@ -42,8 +46,10 @@ export class WindowManager {
 
   public async createWindow(
     logger: AppLogger,
-    beforeLoad?: (window: BrowserWindow) => void,
+    showOnReady = true,
     startMinimized = false,
+    theme: ResolvedTheme = 'dark',
+    beforeLoad?: (window: BrowserWindow) => void,
   ): Promise<BrowserWindow> {
     this.logger = logger
     const storedState = await this.loadWindowState()
@@ -53,17 +59,22 @@ export class WindowManager {
           screen.getAllDisplays().map((display) => display.workArea),
         )
       : null
+
     const window = new BrowserWindow({
       ...(restoredBounds ?? { width: 1180, height: 760 }),
       minWidth: 450,
       minHeight: 300,
       show: false,
-      backgroundColor: '#181818',
+      backgroundColor: theme === 'dark' ? '#141416' : '#f8f8fa',
       title: APP_NAME,
       ...(process.platform === 'darwin'
         ? {
             titleBarStyle: 'hidden' as const,
-            titleBarOverlay: { color: '#1f1f1f', symbolColor: '#ffffff99', height: 42 },
+            titleBarOverlay: {
+              color: theme === 'dark' ? '#18181b' : '#f2f2f5',
+              symbolColor: theme === 'dark' ? '#ffffff99' : '#00000099',
+              height: 42,
+            },
           }
         : { frame: false }),
       webPreferences: {
@@ -72,39 +83,70 @@ export class WindowManager {
         nodeIntegration: false,
         sandbox: true,
         webSecurity: true,
+        spellcheck: false,
+        webgl: false,
+        enableWebSQL: false,
+        v8CacheOptions: 'none',
+        backgroundThrottling: true,
         devTools: !app.isPackaged,
-        partition: `${app.name}-session`,
       },
     })
+
     this.mainWindow = window
     this.state = {
       revision: 1,
       bounds: restoredBounds ?? window.getBounds(),
       maximized: storedState?.maximized ?? false,
       fullScreen: storedState?.fullScreen ?? false,
-      sidebar: storedState?.sidebar,
+      sidebar: storedState?.sidebar ?? this.state?.sidebar,
     }
+
     this.configureRendererDiagnostics(window, logger)
     this.configureSecurity(window)
     this.configureWindowStatePersistence(window)
+
+    const shouldShowOnReady = showOnReady && !startMinimized
     const revealWindow = (): void => {
       if (window.isDestroyed() || window.isVisible()) return
-      if (startMinimized) window.hide()
-      else window.show()
+      if (shouldShowOnReady) window.show()
     }
-    window.once('ready-to-show', () => {
+    const applyStoredDisplayMode = (): void => {
       if (storedState?.fullScreen) window.setFullScreen(true)
       else if (storedState?.maximized) window.maximize()
-      revealWindow()
+    }
+
+    if (shouldShowOnReady) {
+      window.once('ready-to-show', () => {
+        applyStoredDisplayMode()
+        revealWindow()
+      })
+    } else {
+      if (storedState?.fullScreen || storedState?.maximized) {
+        window.once('show', () => {
+          if (!window.isDestroyed()) applyStoredDisplayMode()
+        })
+      }
+      window.once('ready-to-show', revealWindow)
+    }
+
+    window.webContents.on('did-finish-load', () => {
+      if (this.revealFallbackTimer) clearTimeout(this.revealFallbackTimer)
+      this.revealFallbackTimer = setTimeout(() => {
+        this.revealFallbackTimer = null
+        revealWindow()
+      }, REVEAL_WINDOW_FALLBACK_MS)
     })
-    window.webContents.on('did-finish-load', () =>
-      setTimeout(revealWindow, REVEAL_WINDOW_FALLBACK_MS),
-    )
+
     window.once('closed', () => {
       if (this.stateSaveTimer) clearTimeout(this.stateSaveTimer)
       this.stateSaveTimer = null
+      if (this.revealFallbackTimer) clearTimeout(this.revealFallbackTimer)
+      this.revealFallbackTimer = null
+      if (this.healthCheckTimer) clearTimeout(this.healthCheckTimer)
+      this.healthCheckTimer = null
       if (this.mainWindow === window) this.mainWindow = null
     })
+
     beforeLoad?.(window)
     await this.loadRenderer(window)
     return window
@@ -121,12 +163,13 @@ export class WindowManager {
   }
 
   private configureWindowStatePersistence(window: BrowserWindow): void {
-    window.on('move', () => this.scheduleWindowStateSave(window))
-    window.on('resize', () => this.scheduleWindowStateSave(window))
-    window.on('maximize', () => this.scheduleWindowStateSave(window))
-    window.on('unmaximize', () => this.scheduleWindowStateSave(window))
-    window.on('enter-full-screen', () => this.scheduleWindowStateSave(window))
-    window.on('leave-full-screen', () => this.scheduleWindowStateSave(window))
+    const schedule = (): void => this.scheduleWindowStateSave(window)
+    window.on('move', schedule)
+    window.on('resize', schedule)
+    window.on('maximize', schedule)
+    window.on('unmaximize', schedule)
+    window.on('enter-full-screen', schedule)
+    window.on('leave-full-screen', schedule)
     window.on('close', () => {
       if (this.stateSaveTimer) clearTimeout(this.stateSaveTimer)
       this.stateSaveTimer = null
@@ -146,7 +189,7 @@ export class WindowManager {
       this.stateSaveTimer = null
       capture?.()
       this.persistWindowState()
-    }, 250)
+    }, STATE_SAVE_DEBOUNCE_MS)
   }
 
   private captureWindowState(window: BrowserWindow): void {
@@ -197,7 +240,11 @@ export class WindowManager {
       })
     })
     window.webContents.on('did-finish-load', () => {
-      setTimeout(() => void this.verifyRendererMounted(window, logger), 1_000)
+      if (this.healthCheckTimer) clearTimeout(this.healthCheckTimer)
+      this.healthCheckTimer = setTimeout(() => {
+        this.healthCheckTimer = null
+        void this.verifyRendererMounted(window, logger)
+      }, HEALTH_CHECK_DELAY_MS)
     })
   }
 

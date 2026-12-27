@@ -14,6 +14,7 @@ import {
   ScrollText,
   Settings2,
 } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { useTranslation } from '@renderer/hooks/useTranslation'
 import { appStore, type SettingsSection } from '@renderer/state/AppStore'
 import { useAppSelector } from '@renderer/state/useAppStore'
@@ -47,7 +48,12 @@ export const SettingsPage = ({ onSettingsChange }: SettingsPageProps): React.JSX
   const sidebarCollapsed = useAppSelector((state) => state.settingsSidebarCollapsed)
   const update = useAppSelector((state) => state.update)
   const version = useAppSelector((state) => state.version)
+  const viewportRef = useRef<HTMLDivElement>(null)
   const { t } = useTranslation()
+
+  useEffect(() => {
+    if (section && viewportRef.current) viewportRef.current.scrollTop = 0
+  }, [section])
 
   const hasUpdateBadge = update.state === 'available' || update.state === 'downloaded'
 
@@ -172,7 +178,7 @@ export const SettingsPage = ({ onSettingsChange }: SettingsPageProps): React.JSX
           </Tooltip>
         </div>
       </aside>
-      <div className={styles.viewport}>
+      <div ref={viewportRef} className={styles.viewport}>
         <div className={styles.content}>{renderSection()}</div>
       </div>
     </main>

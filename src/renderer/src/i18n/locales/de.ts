@@ -119,6 +119,10 @@ const de = {
     delete: 'Löschen',
     rename: 'Umbenennen',
     cancel: 'Abbrechen',
+    show: 'Anzeigen',
+    hide: 'Ausblenden',
+    dismiss: 'Schließen',
+    retry: 'Erneut versuchen',
   },
   nav: {
     sessions: 'Erdbeben',

@@ -227,6 +227,15 @@
   &:hover:not(:disabled):not(:read-only) {
     border-color: var(--color-primary);
   }
+
+  &[aria-invalid='true'] {
+    border-color: var(--color-error);
+  }
+
+  &[aria-invalid='true']:focus {
+    border-color: var(--color-error);
+    box-shadow: 0 0 0 2px var(--color-error-mute);
+  }
 }
 
 .textarea {
@@ -268,6 +277,15 @@
 
   &:hover:not(:disabled):not(:read-only) {
     border-color: var(--color-primary);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--color-error);
+  }
+
+  &[aria-invalid='true']:focus {
+    border-color: var(--color-error);
+    box-shadow: 0 0 0 2px var(--color-error-mute);
   }
 }
 
@@ -392,6 +410,11 @@
   background: transparent;
   color: var(--color-text-3);
   cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 1px;
+  }
 
   &:disabled {
     opacity: 0.4;

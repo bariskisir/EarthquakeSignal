@@ -5,7 +5,7 @@ import styles from './Feedback.module.css'
 
 interface TooltipProps {
   title: string
-  placement?: 'top' | 'bottom' | 'right'
+  placement?: 'top' | 'top-end' | 'bottom' | 'bottom-end' | 'right'
   className?: string | undefined
   children: ReactNode
 }
@@ -111,11 +111,13 @@ export const Tooltip = ({
       return
     }
 
-    const centeredLeft = rect.left + (rect.width - width) / 2
-    const left = Math.min(maxLeft, Math.max(TOOLTIP_MARGIN, centeredLeft))
+    const rawLeft = placement.endsWith('-end')
+      ? rect.right - width
+      : rect.left + (rect.width - width) / 2
+    const left = Math.min(maxLeft, Math.max(TOOLTIP_MARGIN, rawLeft))
     const aboveTop = rect.top - height - TOOLTIP_GAP
     const belowTop = rect.bottom + TOOLTIP_GAP
-    const preferBottom = placement === 'bottom'
+    const preferBottom = placement.startsWith('bottom')
     const top = preferBottom
       ? belowTop + height <= window.innerHeight - TOOLTIP_MARGIN || aboveTop < TOOLTIP_MARGIN
         ? Math.min(maxTop, belowTop)

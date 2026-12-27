@@ -112,6 +112,10 @@ const ko = {
     delete: '삭제',
     rename: '이름 변경',
     cancel: '취소',
+    show: '표시',
+    hide: '숨기기',
+    dismiss: '닫기',
+    retry: '다시 시도',
   },
   nav: {
     sessions: '지진',

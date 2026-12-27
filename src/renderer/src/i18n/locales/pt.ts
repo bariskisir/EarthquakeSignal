@@ -118,6 +118,10 @@ const pt = {
     delete: 'Eliminar',
     rename: 'Renomear',
     cancel: 'Cancelar',
+    show: 'Mostrar',
+    hide: 'Ocultar',
+    dismiss: 'Dispensar',
+    retry: 'Tentar novamente',
   },
   nav: {
     sessions: 'Sismos',

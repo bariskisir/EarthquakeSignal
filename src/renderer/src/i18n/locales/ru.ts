@@ -119,6 +119,10 @@ const ru = {
     delete: 'Удалить',
     rename: 'Переименовать',
     cancel: 'Отмена',
+    show: 'Показать',
+    hide: 'Скрыть',
+    dismiss: 'Скрыть',
+    retry: 'Повторить',
   },
   nav: {
     sessions: 'Землетрясения',

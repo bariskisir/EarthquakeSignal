@@ -8,40 +8,168 @@ import type {
   SessionDocument,
   SessionSummary,
 } from '@shared/types'
-import { z } from 'zod'
 
-const earthquakeEventSchema = z.object({
-  id: z.string().min(1).max(300),
-  kind: z.enum(['realtime', 'seismic-network']),
-  source: z.string().min(1).max(200),
-  latitude: z.number().min(-90).max(90),
-  longitude: z.number().min(-180).max(180),
-  receivedAt: z.iso.datetime(),
-  occurredAt: z.iso.datetime().optional(),
-  magnitude: z.number().min(0).max(12).optional(),
-  depthKm: z.number().min(-20).max(1_000).optional(),
-  place: z.string().max(500).optional(),
-  revision: z.number().int().min(0).optional(),
-  sourceIntensity: z.number().min(0).max(12).optional(),
-  estimatedIntensity: z.number().min(0).max(12).optional(),
-  waveSpeedKmPerSecond: z.number().positive().max(20).optional(),
-  alertDelaySeconds: z.number().min(0).max(86_400).optional(),
-  distanceKm: z.number().min(0).max(30_000).optional(),
-  magnitudeRange: z.number().min(0).max(12).optional(),
-  reportCount: z.number().int().min(0).max(1_000_000).optional(),
-  providerData: z.string().max(1_000).optional(),
-  warning: z.string().max(1_000).optional(),
-})
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const ISO_DATETIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
 
-const sessionSchema = z.object({
-  id: z.uuid(),
-  title: z.string().min(1).max(200),
-  isDefaultTitle: z.boolean(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-  earthquake: earthquakeEventSchema.optional(),
-  magnitude: z.number().min(-2).max(12).optional(),
-})
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+
+const isUuid = (value: unknown): value is string =>
+  typeof value === 'string' && UUID_PATTERN.test(value)
+
+const isIsoDatetime = (value: unknown): value is string =>
+  typeof value === 'string' && ISO_DATETIME_PATTERN.test(value) && !Number.isNaN(Date.parse(value))
+
+const isFiniteInRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+
+const isIntInRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+
+const parseEarthquakeEvent = (input: unknown): EarthquakeEvent => {
+  if (!isRecord(input)) throw new Error('Invalid earthquake event.')
+  if (typeof input.id !== 'string' || input.id.length < 1 || input.id.length > 300) {
+    throw new Error('Invalid earthquake event id.')
+  }
+  if (input.kind !== 'realtime' && input.kind !== 'seismic-network') {
+    throw new Error('Invalid earthquake event kind.')
+  }
+  if (typeof input.source !== 'string' || input.source.length < 1 || input.source.length > 200) {
+    throw new Error('Invalid earthquake event source.')
+  }
+  if (!isFiniteInRange(input.latitude, -90, 90) || !isFiniteInRange(input.longitude, -180, 180)) {
+    throw new Error('Invalid earthquake event coordinates.')
+  }
+  if (!isIsoDatetime(input.receivedAt)) {
+    throw new Error('Invalid earthquake receivedAt timestamp.')
+  }
+
+  const event: EarthquakeEvent = {
+    id: input.id,
+    kind: input.kind,
+    source: input.source,
+    latitude: input.latitude,
+    longitude: input.longitude,
+    receivedAt: input.receivedAt,
+  }
+
+  if (input.occurredAt !== undefined) {
+    if (!isIsoDatetime(input.occurredAt)) throw new Error('Invalid earthquake occurredAt.')
+    event.occurredAt = input.occurredAt
+  }
+  if (input.magnitude !== undefined) {
+    if (!isFiniteInRange(input.magnitude, 0, 12)) throw new Error('Invalid earthquake magnitude.')
+    event.magnitude = input.magnitude
+  }
+  if (input.depthKm !== undefined) {
+    if (!isFiniteInRange(input.depthKm, -20, 1_000)) throw new Error('Invalid earthquake depth.')
+    event.depthKm = input.depthKm
+  }
+  if (input.place !== undefined) {
+    if (typeof input.place !== 'string' || input.place.length > 500) {
+      throw new Error('Invalid earthquake place.')
+    }
+    event.place = input.place
+  }
+  if (input.revision !== undefined) {
+    if (!isIntInRange(input.revision, 0, Number.MAX_SAFE_INTEGER)) {
+      throw new Error('Invalid earthquake revision.')
+    }
+    event.revision = input.revision
+  }
+  if (input.sourceIntensity !== undefined) {
+    if (!isFiniteInRange(input.sourceIntensity, 0, 12)) {
+      throw new Error('Invalid earthquake sourceIntensity.')
+    }
+    event.sourceIntensity = input.sourceIntensity
+  }
+  if (input.estimatedIntensity !== undefined) {
+    if (!isFiniteInRange(input.estimatedIntensity, 0, 12)) {
+      throw new Error('Invalid earthquake estimatedIntensity.')
+    }
+    event.estimatedIntensity = input.estimatedIntensity
+  }
+  if (input.waveSpeedKmPerSecond !== undefined) {
+    if (
+      typeof input.waveSpeedKmPerSecond !== 'number' ||
+      !Number.isFinite(input.waveSpeedKmPerSecond) ||
+      input.waveSpeedKmPerSecond <= 0 ||
+      input.waveSpeedKmPerSecond > 20
+    ) {
+      throw new Error('Invalid earthquake waveSpeedKmPerSecond.')
+    }
+    event.waveSpeedKmPerSecond = input.waveSpeedKmPerSecond
+  }
+  if (input.alertDelaySeconds !== undefined) {
+    if (!isFiniteInRange(input.alertDelaySeconds, 0, 86_400)) {
+      throw new Error('Invalid earthquake alertDelaySeconds.')
+    }
+    event.alertDelaySeconds = input.alertDelaySeconds
+  }
+  if (input.distanceKm !== undefined) {
+    if (!isFiniteInRange(input.distanceKm, 0, 30_000)) {
+      throw new Error('Invalid earthquake distanceKm.')
+    }
+    event.distanceKm = input.distanceKm
+  }
+  if (input.magnitudeRange !== undefined) {
+    if (!isFiniteInRange(input.magnitudeRange, 0, 12)) {
+      throw new Error('Invalid earthquake magnitudeRange.')
+    }
+    event.magnitudeRange = input.magnitudeRange
+  }
+  if (input.reportCount !== undefined) {
+    if (!isIntInRange(input.reportCount, 0, 1_000_000)) {
+      throw new Error('Invalid earthquake reportCount.')
+    }
+    event.reportCount = input.reportCount
+  }
+  if (input.providerData !== undefined) {
+    if (typeof input.providerData !== 'string' || input.providerData.length > 1_000) {
+      throw new Error('Invalid earthquake providerData.')
+    }
+    event.providerData = input.providerData
+  }
+  if (input.warning !== undefined) {
+    if (typeof input.warning !== 'string' || input.warning.length > 1_000) {
+      throw new Error('Invalid earthquake warning.')
+    }
+    event.warning = input.warning
+  }
+
+  return event
+}
+
+const parseSessionDocument = (input: unknown): SessionDocument => {
+  if (!isRecord(input)) throw new Error('Invalid session document.')
+  if (!isUuid(input.id)) throw new Error('Invalid session identifier.')
+  if (typeof input.title !== 'string' || input.title.length < 1 || input.title.length > 200) {
+    throw new Error('Invalid session title.')
+  }
+  if (typeof input.isDefaultTitle !== 'boolean') {
+    throw new Error('Invalid session isDefaultTitle flag.')
+  }
+  if (!isIsoDatetime(input.createdAt) || !isIsoDatetime(input.updatedAt)) {
+    throw new Error('Invalid session timestamps.')
+  }
+
+  const doc: SessionDocument = {
+    id: input.id,
+    title: input.title,
+    isDefaultTitle: input.isDefaultTitle,
+    createdAt: input.createdAt,
+    updatedAt: input.updatedAt,
+  }
+  if (input.earthquake !== undefined) {
+    doc.earthquake = parseEarthquakeEvent(input.earthquake)
+  }
+  if (input.magnitude !== undefined) {
+    if (!isFiniteInRange(input.magnitude, -2, 12)) throw new Error('Invalid session magnitude.')
+    doc.magnitude = input.magnitude
+  }
+  return doc
+}
 
 const DEFAULT_SESSION_TITLE = 'New Session'
 const LEGACY_DEFAULT_TITLE_PATTERN = /^\d{4}-\d{2}-\d{2}\s*(?:\u00b7|\.|T)\s*\d{2}:\d{2}$/
@@ -121,7 +249,7 @@ const migrateSession = (input: unknown): unknown => {
 }
 
 const assertSessionId = (id: string): void => {
-  if (!z.uuid().safeParse(id).success) throw new Error('Invalid session identifier.')
+  if (!isUuid(id)) throw new Error('Invalid session identifier.')
 }
 
 export class SessionStore {
@@ -172,7 +300,7 @@ export class SessionStore {
     const sessionId = isNewSession ? randomUUID() : existingId
     const createdAt = isNewSession ? earthquake.receivedAt : existingSummary.createdAt
 
-    const validated = sessionSchema.parse({
+    const validated = parseSessionDocument({
       id: sessionId,
       title: normalizedTitle,
       isDefaultTitle: false,
@@ -387,20 +515,20 @@ export class SessionStore {
     return this.withFileLock(filePath, async () => {
       const session = await this.readSessionUnlocked(filePath)
       update(session)
-      const validated = sessionSchema.parse(session)
+      const validated = parseSessionDocument(session)
       await this.writeJsonFileUnlocked(filePath, validated)
       return validated
     })
   }
 
   private async writeSession(session: SessionDocument): Promise<void> {
-    const validated = sessionSchema.parse(session)
+    const validated = parseSessionDocument(session)
     await this.writeJsonFile(this.sessionPath(validated.id), validated)
   }
 
   private async readSessionUnlocked(filePath: string): Promise<SessionDocument> {
     const value: unknown = JSON.parse(await readFile(filePath, 'utf8'))
-    return sessionSchema.parse(migrateSession(value))
+    return parseSessionDocument(migrateSession(value))
   }
 
   private sessionPath(id: string): string {

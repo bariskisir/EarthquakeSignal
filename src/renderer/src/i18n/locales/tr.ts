@@ -112,6 +112,10 @@ const tr = {
     delete: 'Sil',
     rename: 'Yeniden adlandır',
     cancel: 'İptal',
+    show: 'Göster',
+    hide: 'Gizle',
+    dismiss: 'Kapat',
+    retry: 'Yeniden dene',
   },
   nav: {
     sessions: 'Depremler',

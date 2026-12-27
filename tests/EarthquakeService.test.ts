@@ -257,4 +257,46 @@ describe('EarthquakeService alert latency', () => {
     }
     expect(saved.persistentIds).toEqual(['pid-1', 'pid-2'])
   })
+
+  it('lazily creates the window for fullscreen alerts and closes it on dismiss when minimized to tray', async () => {
+    const store = new SessionStore(rootPath)
+    await store.initialize()
+
+    const mockWindow = {
+      ...createMockWindow(),
+      close: vi.fn(),
+    } as unknown as BrowserWindow
+    let activeWindow: BrowserWindow | null = null
+    const ensureWindowForAlert = vi.fn(async () => {
+      activeWindow = mockWindow
+      return mockWindow
+    })
+
+    const logger = createMockLogger()
+    service = new EarthquakeService(
+      store,
+      logger,
+      rootPath,
+      {
+        getWindow: () => activeWindow,
+        ensureWindowForAlert,
+        ensureWindowForNotification: vi.fn(async () => mockWindow),
+        shouldCloseAfterFullscreenDismiss: () => true,
+      },
+      {
+        ...DEFAULT_SETTINGS,
+        realtimeAlertsEnabled: true,
+        realtimeNotificationPresentation: 'fullscreen',
+      },
+      null,
+    )
+
+    await service.test('realtime')
+
+    expect(ensureWindowForAlert).toHaveBeenCalledTimes(1)
+    expect(mockWindow.setFullScreen).toHaveBeenCalledWith(true)
+
+    service.dismissFullscreen()
+    expect((mockWindow as unknown as { close: ReturnType<typeof vi.fn> }).close).toHaveBeenCalled()
+  })
 })

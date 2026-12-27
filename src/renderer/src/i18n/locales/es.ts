@@ -120,6 +120,10 @@ const es = {
     delete: 'Eliminar',
     rename: 'Cambiar nombre',
     cancel: 'Cancelar',
+    show: 'Mostrar',
+    hide: 'Ocultar',
+    dismiss: 'Descartar',
+    retry: 'Reintentar',
   },
   nav: {
     sessions: 'Terremotos',

@@ -110,6 +110,10 @@ const zh = {
     delete: '删除',
     rename: '重命名',
     cancel: '取消',
+    show: '显示',
+    hide: '隐藏',
+    dismiss: '关闭',
+    retry: '重试',
   },
   nav: {
     sessions: '地震',

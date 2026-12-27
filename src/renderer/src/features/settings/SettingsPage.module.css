@@ -62,7 +62,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 10px;
+  padding: 7px 10px;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   background: transparent;
@@ -179,12 +179,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 6px 8px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-text-3);
   font-size: 12px;
+  text-align: left;
   cursor: pointer;
   transition:
     color 140ms ease,
@@ -193,6 +195,11 @@
   &:hover {
     color: var(--color-text-2);
     background: var(--color-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
   }
 }
 
@@ -226,6 +233,7 @@
 }
 
 .sidebarVersion {
+  flex: 0 0 auto;
   font-variant-numeric: tabular-nums;
 }
 
@@ -234,6 +242,7 @@
   min-width: 0;
   min-height: 0;
   height: 100%;
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -433,7 +442,8 @@
     flex: 1 1 180px;
   }
 
-  & + .row {
+  & + .row,
+  & + .rowWrap {
     border-top: 1px solid var(--color-border-soft);
   }
 }
@@ -1114,8 +1124,81 @@
   line-height: 1.5;
 }
 
+@media (max-width: 860px) {
+  .sidebar:not(.sidebarCollapsed) {
+    width: 188px;
+    flex-basis: 188px;
+  }
+}
+
 @media (max-width: 720px) {
   .fcmDetails {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar,
+  .sidebarCollapsed {
+    width: 100%;
+    height: auto;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    padding: 8px 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border-soft);
+  }
+
+  .navGroups {
+    flex: 1 1 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .navGroup {
+    flex-direction: row;
+    flex: 0 0 auto;
+    gap: 4px;
+  }
+
+  .navDivider {
+    width: 1px;
+    height: 18px;
+    margin: 0 4px;
+    flex: 0 0 1px;
+  }
+
+  .navItem {
+    width: auto;
+    min-height: 32px;
+    padding: 0 9px;
+    flex: 0 0 auto;
+  }
+
+  .navItemCollapsed {
+    width: 34px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .sidebarFooterRow {
+    display: none;
+  }
+
+  .pageHeader {
+    flex-wrap: wrap;
+  }
+
+  .row {
+    flex-wrap: wrap;
+    gap: 10px 16px;
   }
 }

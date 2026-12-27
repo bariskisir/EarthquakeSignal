@@ -31,7 +31,6 @@ import type {
   EarthquakeServiceStatus,
   SessionDocument,
 } from '@shared/types'
-import { z } from 'zod'
 import {
   createFirebaseTopicMembershipUrl,
   EARTHQUAKE_NETWORK_FIREBASE_CONFIG,
@@ -45,46 +44,69 @@ import type { SessionStore } from '../sessions/SessionStore'
 import { httpFetch } from '../net/HttpClient'
 import { isIgnoredMessage, parseEarthquakeEnvelope } from './EarthquakePayloadParser'
 
-const firebaseConfigSchema = z.object({
-  projectId: z.string().min(1),
-  appId: z.string().min(1),
-  apiKey: z.string().min(1),
-  messagingSenderId: z.string().min(1),
-  authDomain: z.string().optional(),
-  databaseURL: z.string().optional(),
-  storageBucket: z.string().optional(),
-  measurementId: z.string().optional(),
-})
-const firebaseAuthTokenResponseSchema = z.object({
-  token: z.string().min(1),
-  expiresIn: z.string().regex(/^\d+s$/),
-})
+const TOPIC_PATTERN = /^[a-zA-Z0-9-_.~%]{1,900}$/
+const DIGITS_PATTERN = /^\d+$/
+const EXPIRES_IN_PATTERN = /^\d+s$/
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value)
 
-const credentialsSchema = z.custom<Types.Credentials>(
-  (value) =>
-    isRecord(value) &&
-    isRecord(value.gcm) &&
-    isRecord(value.fcm) &&
-    isRecord(value.keys) &&
-    isRecord(value.config),
-)
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0
 
-const receiverStateSchema = z.object({
-  credentials: credentialsSchema.optional(),
-  persistentIds: z.array(z.string()).max(500).default([]),
-  subscribedTopics: z
-    .array(z.string().regex(/^[a-zA-Z0-9-_.~%]{1,900}$/))
-    .max(10)
-    .default([]),
-  topicRegistrationFid: z.string().min(1).max(100).optional(),
-  backendUserId: z.string().regex(/^\d+$/).optional(),
-  lastRegisteredLatitude: z.number().min(-90).max(90).optional(),
-  lastRegisteredLongitude: z.number().min(-180).max(180).optional(),
-})
-const legacyEncryptedReceiverStateSchema = z.object({ encrypted: z.string().min(1) })
+const isFiniteInRange = (value: unknown, min: number, max: number): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
+
+const parseFirebaseConfig = (input: unknown): Types.FirebaseConfig => {
+  if (!isRecord(input)) throw new Error('Firebase config must be an object.')
+  if (
+    !isNonEmptyString(input.projectId) ||
+    !isNonEmptyString(input.appId) ||
+    !isNonEmptyString(input.apiKey) ||
+    !isNonEmptyString(input.messagingSenderId)
+  ) {
+    throw new Error('Firebase config is missing required fields.')
+  }
+  const config: Types.FirebaseConfig = {
+    projectId: input.projectId,
+    appId: input.appId,
+    apiKey: input.apiKey,
+    messagingSenderId: input.messagingSenderId,
+  }
+  if (input.authDomain !== undefined) {
+    if (typeof input.authDomain !== 'string') throw new Error('Invalid authDomain.')
+    if (input.authDomain) config.authDomain = input.authDomain
+  }
+  if (input.databaseURL !== undefined) {
+    if (typeof input.databaseURL !== 'string') throw new Error('Invalid databaseURL.')
+    if (input.databaseURL) config.databaseURL = input.databaseURL
+  }
+  if (input.storageBucket !== undefined) {
+    if (typeof input.storageBucket !== 'string') throw new Error('Invalid storageBucket.')
+    if (input.storageBucket) config.storageBucket = input.storageBucket
+  }
+  if (input.measurementId !== undefined) {
+    if (typeof input.measurementId !== 'string') throw new Error('Invalid measurementId.')
+    if (input.measurementId) config.measurementId = input.measurementId
+  }
+  return config
+}
+
+const parseFirebaseAuthTokenResponse = (input: unknown): { token: string; expiresIn: string } => {
+  if (!isRecord(input)) throw new Error('Firebase auth token response must be an object.')
+  if (!isNonEmptyString(input.token)) throw new Error('Firebase auth token is missing.')
+  if (typeof input.expiresIn !== 'string' || !EXPIRES_IN_PATTERN.test(input.expiresIn)) {
+    throw new Error('Firebase auth token expiresIn is invalid.')
+  }
+  return { token: input.token, expiresIn: input.expiresIn }
+}
+
+const isCredentials = (value: unknown): value is Types.Credentials =>
+  isRecord(value) &&
+  isRecord(value.gcm) &&
+  isRecord(value.fcm) &&
+  isRecord(value.keys) &&
+  isRecord(value.config)
 
 interface ReceiverState {
   credentials?: Types.Credentials | undefined
@@ -96,11 +118,116 @@ interface ReceiverState {
   lastRegisteredLongitude?: number | undefined
 }
 
+const parseLegacyEncryptedReceiverState = (input: unknown): { encrypted: string } | null => {
+  if (!isRecord(input) || !isNonEmptyString(input.encrypted)) return null
+  return { encrypted: input.encrypted }
+}
+
+const parseReceiverState = (input: unknown): ReceiverState => {
+  if (!isRecord(input)) throw new Error('Receiver state must be an object.')
+
+  let credentials: Types.Credentials | undefined
+  if (input.credentials !== undefined) {
+    if (!isCredentials(input.credentials)) throw new Error('Invalid FCM credentials.')
+    credentials = input.credentials
+  }
+
+  let persistentIds: string[] = []
+  if (input.persistentIds !== undefined) {
+    if (
+      !Array.isArray(input.persistentIds) ||
+      input.persistentIds.length > 500 ||
+      !input.persistentIds.every((item) => typeof item === 'string')
+    ) {
+      throw new Error('Invalid persistentIds list.')
+    }
+    persistentIds = input.persistentIds
+  }
+
+  let subscribedTopics: string[] = []
+  if (input.subscribedTopics !== undefined) {
+    if (
+      !Array.isArray(input.subscribedTopics) ||
+      input.subscribedTopics.length > 10 ||
+      !input.subscribedTopics.every((item) => typeof item === 'string' && TOPIC_PATTERN.test(item))
+    ) {
+      throw new Error('Invalid subscribedTopics list.')
+    }
+    subscribedTopics = input.subscribedTopics
+  }
+
+  let topicRegistrationFid: string | undefined
+  if (input.topicRegistrationFid !== undefined) {
+    if (
+      typeof input.topicRegistrationFid !== 'string' ||
+      input.topicRegistrationFid.length < 1 ||
+      input.topicRegistrationFid.length > 100
+    ) {
+      throw new Error('Invalid topicRegistrationFid.')
+    }
+    topicRegistrationFid = input.topicRegistrationFid
+  }
+
+  let backendUserId: string | undefined
+  if (input.backendUserId !== undefined) {
+    if (typeof input.backendUserId !== 'string' || !DIGITS_PATTERN.test(input.backendUserId)) {
+      throw new Error('Invalid backendUserId.')
+    }
+    backendUserId = input.backendUserId
+  }
+
+  let lastRegisteredLatitude: number | undefined
+  if (input.lastRegisteredLatitude !== undefined) {
+    if (!isFiniteInRange(input.lastRegisteredLatitude, -90, 90)) {
+      throw new Error('Invalid lastRegisteredLatitude.')
+    }
+    lastRegisteredLatitude = input.lastRegisteredLatitude
+  }
+
+  let lastRegisteredLongitude: number | undefined
+  if (input.lastRegisteredLongitude !== undefined) {
+    if (!isFiniteInRange(input.lastRegisteredLongitude, -180, 180)) {
+      throw new Error('Invalid lastRegisteredLongitude.')
+    }
+    lastRegisteredLongitude = input.lastRegisteredLongitude
+  }
+
+  return {
+    ...(credentials ? { credentials } : {}),
+    persistentIds,
+    subscribedTopics,
+    ...(topicRegistrationFid ? { topicRegistrationFid } : {}),
+    ...(backendUserId ? { backendUserId } : {}),
+    ...(lastRegisteredLatitude !== undefined ? { lastRegisteredLatitude } : {}),
+    ...(lastRegisteredLongitude !== undefined ? { lastRegisteredLongitude } : {}),
+  }
+}
+
 interface FullscreenWindowState {
   bounds: Rectangle
   maximized: boolean
   visible: boolean
+  createdForAlert: boolean
 }
+
+export interface EarthquakeWindowController {
+  getWindow(): BrowserWindow | null
+  ensureWindowForAlert(): Promise<BrowserWindow | null>
+  ensureWindowForNotification(sessionId: string): Promise<BrowserWindow | null>
+  shouldCloseAfterFullscreenDismiss?(): boolean
+}
+
+const isWindowController = (
+  target: BrowserWindow | EarthquakeWindowController,
+): target is EarthquakeWindowController =>
+  typeof (target as EarthquakeWindowController).getWindow === 'function'
+
+const createDirectWindowController = (window: BrowserWindow): EarthquakeWindowController => ({
+  getWindow: () => (window.isDestroyed() ? null : window),
+  ensureWindowForAlert: async () => (window.isDestroyed() ? null : window),
+  ensureWindowForNotification: async () => (window.isDestroyed() ? null : window),
+  shouldCloseAfterFullscreenDismiss: () => false,
+})
 
 type StatusListener = (status: EarthquakeServiceStatus) => void
 type EarthquakeListener = (event: EarthquakeReceivedEvent) => void
@@ -109,6 +236,7 @@ type NotificationOpenListener = (event: EarthquakeNotificationOpenEvent) => void
 type EarthquakeProcessingSource = 'receiver' | 'test'
 
 export class EarthquakeService {
+  private readonly windowController: EarthquakeWindowController
   private settings: AppSettings
   private receiver: PushReceiver | null = null
   private checkTimer: NodeJS.Timeout | null = null
@@ -123,6 +251,7 @@ export class EarthquakeService {
   private powerMonitoringActive = false
   private readonly startedAtMs = Date.now()
   private status: EarthquakeServiceStatus
+  private readonly activeNotifications = new Set<Notification>()
   private readonly statusListeners = new Set<StatusListener>()
   private readonly earthquakeListeners = new Set<EarthquakeListener>()
   private readonly notificationOpenListeners = new Set<NotificationOpenListener>()
@@ -135,10 +264,13 @@ export class EarthquakeService {
     private readonly storage: SessionStore,
     private readonly logger: AppLogger,
     private readonly dataRoot: string,
-    private readonly window: BrowserWindow,
+    windowTarget: BrowserWindow | EarthquakeWindowController,
     settings: AppSettings,
     private readonly notificationProtocol: string | null,
   ) {
+    this.windowController = isWindowController(windowTarget)
+      ? windowTarget
+      : createDirectWindowController(windowTarget)
     this.settings = settings
     this.status = {
       state: 'disconnected',
@@ -193,12 +325,19 @@ export class EarthquakeService {
   }
 
   public openNotification(sessionId: string): void {
-    if (this.window.isMinimized()) this.window.restore()
-    this.window.show()
-    this.window.focus()
-    const event = { sessionId }
-    this.notificationOpenListeners.forEach((listener) => {
-      listener(event)
+    const existing = this.windowController.getWindow()
+    if (existing && !existing.isDestroyed()) {
+      if (existing.isMinimized()) existing.restore()
+      existing.show()
+      existing.focus()
+      const event = { sessionId }
+      this.notificationOpenListeners.forEach((listener) => {
+        listener(event)
+      })
+      return
+    }
+    void this.windowController.ensureWindowForNotification(sessionId).catch((error: unknown) => {
+      this.logger.error('EarthquakeService', 'Window could not be opened for notification.', error)
     })
   }
 
@@ -288,6 +427,14 @@ export class EarthquakeService {
     this.receiver = null
     this.pendingPersistentIds = null
     this.clearFullscreenRetries()
+    for (const notification of this.activeNotifications) {
+      try {
+        notification.close?.()
+      } catch {
+        // Ignore notification close failures on shutdown.
+      }
+    }
+    this.activeNotifications.clear()
     this.statusListeners.clear()
     this.earthquakeListeners.clear()
     this.notificationOpenListeners.clear()
@@ -543,17 +690,7 @@ export class EarthquakeService {
     const serialized = process.env.EARTHQUAKE_FIREBASE_CONFIG
     if (!serialized) return { ...EARTHQUAKE_NETWORK_FIREBASE_CONFIG }
     try {
-      const parsed = firebaseConfigSchema.parse(JSON.parse(serialized))
-      return {
-        projectId: parsed.projectId,
-        appId: parsed.appId,
-        apiKey: parsed.apiKey,
-        messagingSenderId: parsed.messagingSenderId,
-        ...(parsed.authDomain ? { authDomain: parsed.authDomain } : {}),
-        ...(parsed.databaseURL ? { databaseURL: parsed.databaseURL } : {}),
-        ...(parsed.storageBucket ? { storageBucket: parsed.storageBucket } : {}),
-        ...(parsed.measurementId ? { measurementId: parsed.measurementId } : {}),
-      }
+      return parseFirebaseConfig(JSON.parse(serialized) as unknown)
     } catch (error) {
       this.logger.warn('EarthquakeService', 'Firebase client configuration is invalid.', error)
       return null
@@ -576,10 +713,11 @@ export class EarthquakeService {
       signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined)
       throw new Error(`Earthquake Network registration returned HTTP ${response.status}.`)
     }
     const userId = (await response.text()).trim()
-    if (!/^\d+$/.test(userId) || userId === '0') {
+    if (!DIGITS_PATTERN.test(userId) || userId === '0') {
       throw new Error('Earthquake Network registration returned an invalid user id.')
     }
     this.logger.info('EarthquakeService', 'FCM token registered with Earthquake Network backend.', {
@@ -603,6 +741,7 @@ export class EarthquakeService {
       body: new URLSearchParams({ u_id: userId, tile }),
       signal: AbortSignal.timeout(15_000),
     })
+    await response.body?.cancel().catch(() => undefined)
     if (!response.ok) {
       throw new Error(`Earthquake Network tile update returned HTTP ${response.status}.`)
     }
@@ -638,6 +777,7 @@ export class EarthquakeService {
       body: new URLSearchParams(request),
       signal: AbortSignal.timeout(15_000),
     })
+    await response.body?.cancel().catch(() => undefined)
     if (!response.ok) {
       throw new Error(`Earthquake Network location update returned HTTP ${response.status}.`)
     }
@@ -681,9 +821,10 @@ export class EarthquakeService {
         signal: AbortSignal.timeout(10_000),
       })
       if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined)
         throw new Error(`Firebase installation refresh returned HTTP ${response.status}.`)
       }
-      const refreshed = firebaseAuthTokenResponseSchema.parse(await response.json())
+      const refreshed = parseFirebaseAuthTokenResponse((await response.json()) as unknown)
       const expiresIn = Number.parseInt(refreshed.expiresIn.slice(0, -1), 10) * 1000
       const updated = structuredClone(credentials)
       updated.fcm.installation = {
@@ -864,7 +1005,9 @@ export class EarthquakeService {
       presentation,
       shouldAlarm: this.shouldPlayAlarm(earthquake, presentation),
     }
-    if (presentation === 'fullscreen') this.showFullscreenWindow()
+    if (presentation === 'fullscreen') {
+      await this.showFullscreenWindow()
+    }
     this.earthquakeListeners.forEach((listener) => {
       listener(received)
     })
@@ -899,30 +1042,47 @@ export class EarthquakeService {
     return 'fullscreen'
   }
 
-  private showFullscreenWindow(): void {
+  private async showFullscreenWindow(): Promise<void> {
+    const existing = this.windowController.getWindow()
+    if (existing && !existing.isDestroyed()) {
+      this.enterFullscreen(existing, false)
+      return
+    }
+    try {
+      const created = await this.windowController.ensureWindowForAlert()
+      if (created && !created.isDestroyed()) {
+        this.enterFullscreen(created, true)
+      }
+    } catch (error) {
+      this.logger.error('EarthquakeService', 'Alert window could not be opened.', error)
+    }
+  }
+
+  private enterFullscreen(window: BrowserWindow, createdForAlert: boolean): void {
     if (!this.fullscreenWindowState) {
       this.fullscreenWindowState = {
-        bounds: this.window.getNormalBounds(),
-        maximized: this.window.isMaximized(),
-        visible: this.window.isVisible(),
+        bounds: window.getNormalBounds(),
+        maximized: window.isMaximized(),
+        visible: createdForAlert ? false : window.isVisible(),
+        createdForAlert,
       }
     }
     this.clearFullscreenRetries()
-    if (this.window.isMinimized()) this.window.restore()
-    this.window.show()
-    const displayBounds = screen.getDisplayMatching(this.window.getBounds()).bounds
-    if (this.window.isMaximized()) this.window.unmaximize()
-    this.window.setBounds(displayBounds)
-    this.window.setAlwaysOnTop(true, 'screen-saver')
-    this.window.setFullScreen(true)
-    this.window.focus()
+    if (window.isMinimized()) window.restore()
+    window.show()
+    const displayBounds = screen.getDisplayMatching(window.getBounds()).bounds
+    if (window.isMaximized()) window.unmaximize()
+    window.setBounds(displayBounds)
+    window.setAlwaysOnTop(true, 'screen-saver')
+    window.setFullScreen(true)
+    window.focus()
     this.fullscreenRetryTimers = [150, 500].map((delay) =>
       setTimeout(() => {
-        if (this.window.isDestroyed() || this.window.isFullScreen()) return
-        this.window.setBounds(displayBounds)
-        this.window.setFullScreen(true)
-        this.window.show()
-        this.window.focus()
+        if (window.isDestroyed() || window.isFullScreen()) return
+        window.setBounds(displayBounds)
+        window.setFullScreen(true)
+        window.show()
+        window.focus()
       }, delay),
     )
   }
@@ -931,24 +1091,35 @@ export class EarthquakeService {
     this.clearFullscreenRetries()
     const previous = this.fullscreenWindowState
     this.fullscreenWindowState = null
+    const window = this.windowController.getWindow()
+    if (!window || window.isDestroyed()) return
     let restored = false
     const restoreWindow = (): void => {
-      if (restored || this.window.isDestroyed()) return
+      if (restored || window.isDestroyed()) return
       restored = true
-      this.window.setAlwaysOnTop(this.settings.alwaysOnTop)
+      window.setAlwaysOnTop(this.settings.alwaysOnTop)
       if (!previous) return
-      if (previous.maximized) this.window.maximize()
-      else this.window.setBounds(previous.bounds)
-      if (!previous.visible) this.window.hide()
+      if (previous.maximized) window.maximize()
+      else window.setBounds(previous.bounds)
+      if (!previous.visible) {
+        if (
+          previous.createdForAlert &&
+          this.windowController.shouldCloseAfterFullscreenDismiss?.()
+        ) {
+          window.close()
+        } else {
+          window.hide()
+        }
+      }
     }
-    if (!this.window.isFullScreen()) {
+    if (!window.isFullScreen()) {
       restoreWindow()
       return
     }
-    this.window.once('leave-full-screen', () => {
+    window.once('leave-full-screen', () => {
       setTimeout(restoreWindow, 100)
     })
-    this.window.setFullScreen(false)
+    window.setFullScreen(false)
     setTimeout(restoreWindow, 750)
   }
 
@@ -995,9 +1166,16 @@ export class EarthquakeService {
                 silent: earthquake.kind === 'realtime',
               },
         )
+        const cleanup = (): void => {
+          this.activeNotifications.delete(notification)
+        }
         notification.on('click', () => {
+          cleanup()
           this.openNotification(sessionId)
         })
+        notification.on('close', cleanup)
+        notification.on('failed', cleanup)
+        this.activeNotifications.add(notification)
         notification.show()
       } else {
         this.logger.warn('EarthquakeService', 'Native notifications are not supported.')
@@ -1051,19 +1229,19 @@ export class EarthquakeService {
       const value: unknown = JSON.parse(
         await readFile(join(this.dataRoot, 'fcm-state.json'), 'utf8'),
       )
-      const encrypted = legacyEncryptedReceiverStateSchema.safeParse(value)
-      if (encrypted.success) {
+      const encrypted = parseLegacyEncryptedReceiverState(value)
+      if (encrypted) {
         if (!safeStorage.isEncryptionAvailable()) {
           const empty: ReceiverState = { persistentIds: [], subscribedTopics: [] }
           this.receiverState = empty
           return empty
         }
-        const decrypted = safeStorage.decryptString(Buffer.from(encrypted.data.encrypted, 'base64'))
-        const migrated = receiverStateSchema.parse(JSON.parse(decrypted))
+        const decrypted = safeStorage.decryptString(Buffer.from(encrypted.encrypted, 'base64'))
+        const migrated = parseReceiverState(JSON.parse(decrypted) as unknown)
         await this.saveReceiverState(migrated)
         return migrated
       }
-      const parsed = receiverStateSchema.parse(value)
+      const parsed = parseReceiverState(value)
       this.receiverState = parsed
       return parsed
     } catch {
@@ -1074,7 +1252,7 @@ export class EarthquakeService {
   }
 
   private async saveReceiverState(state: ReceiverState): Promise<void> {
-    const validated = receiverStateSchema.parse(state)
+    const validated = parseReceiverState(state)
     this.receiverState = validated
     const operation = this.stateWriteTail
       .catch(() => undefined)

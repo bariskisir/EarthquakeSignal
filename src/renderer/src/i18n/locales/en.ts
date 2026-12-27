@@ -115,6 +115,10 @@ const en = {
     delete: 'Delete',
     rename: 'Rename',
     cancel: 'Cancel',
+    show: 'Show',
+    hide: 'Hide',
+    dismiss: 'Dismiss',
+    retry: 'Retry',
   },
   nav: {
     sessions: 'Earthquakes',
